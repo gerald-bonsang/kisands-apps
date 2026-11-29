@@ -45,15 +45,26 @@
     return { revision, nouveaute: null };
   }
 
+  /* Rappel des principes : au moins 2 points et la page du cours. Obligatoire avant chaque série de questions. */
+  const rappelValide = (r) => !!r && Array.isArray(r.points) && r.points.length >= 2 && !!r.pages;
+  /* Rappel à montrer pour une compétence : celui du maillon (diagnostic) ou du module (cours). */
+  function rappelDe(m, competence) {
+    if (m.type === 'diagnostic') { const x = m.maillons.find((k) => k.id === competence); return x ? { titre: x.titre, ...x.rappel } : null; }
+    return m.rappel ? { titre: m.titre, ...m.rappel } : null;
+  }
   function validerModule(m) {
     const err = [];
     ['id', 'type', 'titre', 'version', 'statut'].forEach((k) => { if (!m[k]) err.push(`champ manquant : ${k}`); });
     if (m.type === 'diagnostic') {
       if (!Array.isArray(m.maillons) || !m.maillons.length) err.push('maillons manquants');
-      else m.maillons.forEach((x) => { if (!x.id || !x.titre || (x.generateurs || []).length < nbQuestions(x)) err.push(`maillon incomplet : ${x.id}`); });
+      else m.maillons.forEach((x) => {
+        if (!x.id || !x.titre || (x.generateurs || []).length < nbQuestions(x)) err.push(`maillon incomplet : ${x.id}`);
+        if (!rappelValide(x.rappel)) err.push(`rappel manquant : ${x.id}`);
+      });
     } else {
       if (!Array.isArray(m.explications) || m.explications.length !== 3) err.push('3 explications attendues');
       if (!Array.isArray(m.generateurs) || !m.generateurs.length) err.push('générateurs manquants');
+      if (!rappelValide(m.rappel)) err.push('rappel manquant');
     }
     return err;
   }
@@ -63,5 +74,5 @@
     return m.generateurs;
   }
 
-  Object.assign(P, { FORMATS, ROTATION, ORDRE_DIAGNOSTICS, QUESTIONS_PAR_MAILLON, nbQuestions, formatDuJour, xpReponse, xpFinSeance, maillonSuivant, planifierSeance, validerModule, generateurs });
+  Object.assign(P, { FORMATS, ROTATION, ORDRE_DIAGNOSTICS, QUESTIONS_PAR_MAILLON, nbQuestions, rappelValide, rappelDe, formatDuJour, xpReponse, xpFinSeance, maillonSuivant, planifierSeance, validerModule, generateurs });
 })(globalThis);

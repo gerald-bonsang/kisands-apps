@@ -31,6 +31,8 @@ textarea { min-height: 110px; font-size: 15px; }
 .aide .btn { min-width: 44px; min-height: 44px; padding: 4px 12px; font-size: 18px; }
 .apercu { min-height: 24px; color: var(--doux); font-size: 15px; margin: 4px 0 10px; }
 .unite { color: var(--doux); font-size: 15px; margin-bottom: 4px; }
+.astuce { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--carte2); border-left: 6px solid var(--accent); font-size: 16px; }
+.rappel ul { padding-left: 20px; margin: 10px 0; } .rappel li { margin: 0 0 8px; }
 .retour { margin: 10px 0; padding: 10px 12px; border-radius: 10px; border-left: 6px solid var(--ligne); background: var(--carte2); }
 .retour.ok { border-left-color: var(--ok); } .retour.ko { border-left-color: var(--ko); }
 .retour ol { margin: 6px 0 0; padding-left: 22px; }

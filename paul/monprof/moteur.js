@@ -121,7 +121,8 @@
         h('div', { class: 'carte' },
           opts.contexte ? h('p', { class: 'enonce' }, opts.contexte) : null,
           opts.contexte ? h('p', { class: 'doux' }, 'Résous d\'abord sur papier, puis saisis ton résultat.') : null,
-          h('p', { class: opts.contexte ? 'consigne' : 'enonce' }, exo.enonce), zone, retour));
+          h('p', { class: opts.contexte ? 'consigne' : 'enonce' }, exo.enonce),
+          exo.tip ? h('div', { class: 'astuce' }, h('strong', {}, 'Astuce : '), exo.tip) : null, zone, retour));
       saisie.focus();
     });
   }
@@ -144,8 +145,19 @@
   }
   const majDerniere = (e, patch) => ({ ...e, seances: e.seances.map((x, i) => (i === e.seances.length - 1 ? { ...x, ...patch } : x)), serieMax: Math.max(e.serieMax, patch.serie || 0) });
 
+  /* Rappel des principes : montré systématiquement avant chaque série de questions. */
+  function ecranRappel(r) {
+    if (!r) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      montrer(h('div', { class: 'carte rappel' }, h('h2', {}, `Rappel : ${r.titre}`), h('p', { class: 'doux' }, 'Les principes à garder en tête pour la suite.'),
+        h('ul', {}, r.points.map((p) => h('li', {}, p))), h('p', { class: 'doux' }, `Dans ton cours : ${r.pages}.`),
+        bouton('Compris, je me lance', () => resolve(), 'primaire')), bouton('Quitter', () => reject(ABANDON), 'petit'));
+    });
+  }
   async function jouerRevision(item, s, k, total) {
     const mod = registre[item.m]; const g = P.generateurs(mod).find((x) => x.id === item.g); if (!g) return;
+    const cle = `${item.m}/${g.competence || item.g}`;
+    if (s.dernierRappel !== cle) { await ecranRappel(P.rappelDe(mod, g.competence)); s.dernierRappel = cle; }
     const r = await poser(g.genere(P.rng(graine())), { mode: 'revision', titre: 'Révision', progression: `${k} sur ${total}`, pourcent: (100 * (k - 1)) / total });
     noter(item.m, item.g, g.competence || item.g, r, s, true);
     maj((e) => P.resultatRevision(e, { m: item.m, g: item.g, c: item.c, ok: r.ok, date: P.aujourdhui() }));
@@ -159,6 +171,7 @@
     await intro(mod.titre, [mod.description, 'Une seule chance par question. Pas de note.', 'Je cherche juste où ça coince.'], null, 'Commencer');
     const resultats = {}; const ordre = mod.maillons.map((m) => m.id); let n; let k = 0;
     while ((n = P.maillonSuivant(mod.maillons, resultats))) {
+      if (n.index === 0) await ecranRappel(P.rappelDe(mod, n.maillon.id));
       const g = n.maillon.generateurs[n.index]; k += 1;
       const r = await poser(g.genere(P.rng(graine())), { mode: 'diagnostic', unEssai: true, titre: n.maillon.titre, progression: `Question ${k}`, pourcent: (100 * ordre.indexOf(n.maillon.id)) / ordre.length });
       noter(mod.id, g.id, n.maillon.id, r, s, false);
@@ -179,6 +192,7 @@
   }
   async function jouerFormat(mod, formatId, s) {
     const f = P.FORMATS[formatId]; const gens = P.generateurs(mod);
+    await ecranRappel(P.rappelDe(mod, null));
     await intro(f.nom, [f.desc], null, 'Coup d\'envoi');
     const fin = f.duree ? Date.now() + f.duree * 1000 : null; const nb = f.questions || Infinity; const rng = P.rng(graine());
     for (let i = 0; i < nb && (!fin || Date.now() < fin); i++) {
@@ -204,6 +218,8 @@
     maj((e) => P.enregistrerSeance(e, { d: date, f: plan.nouveaute ? plan.nouveaute.format : 'revision', q: 0, ok: 0, t: 0, fin: false, serie: 0 }));
     const s = { q: 0, ok: 0, serie: 0, serieMax: 0, xp: 0, t0: Date.now() };
     try {
+      const compDe = (x) => { const g = registre[x.m] && P.generateurs(registre[x.m]).find((y) => y.id === x.g); return `${x.m}/${(g && g.competence) || x.g}`; };
+      plan.revision.sort((a, b) => (compDe(a) < compDe(b) ? -1 : compDe(a) > compDe(b) ? 1 : 0));
       for (let i = 0; i < plan.revision.length; i++) await jouerRevision(plan.revision[i], s, i + 1, plan.revision.length);
       if (plan.nouveaute) {
         const mod = registre[plan.nouveaute.module];

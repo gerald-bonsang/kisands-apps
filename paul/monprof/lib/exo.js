@@ -164,7 +164,7 @@
     }
     const saisie = Object.assign({ type: type === 'sci' ? 'nombre' : type }, sp.saisie || {}, sp.unite ? { unite: sp.unite } : {});
     return {
-      type, enonce: sp.enonce, saisie, pages: sp.pages || [], corrige: sp.corrige || [], meta: sp.meta || {},
+      type, enonce: sp.enonce, tip: sp.tip || '', saisie, pages: sp.pages || [], corrige: sp.corrige || [], meta: sp.meta || {},
       reponseAffichee: sp.affiche, reponseCanon: sp.bonne, erreurs,
       verifie(rep) {
         const v = T.lire(rep, sp);
@@ -182,7 +182,7 @@
     };
   }
 
-  const exo = { etapes(sp) { return { type: 'etapes', enonce: sp.enonce, etapes: sp.etapes, pages: sp.pages || [], meta: sp.meta || {}, corrige: sp.etapes.flatMap((e) => e.corrige), saisie: { type: 'etapes' } }; } };
+  const exo = { etapes(sp) { return { type: 'etapes', enonce: sp.enonce, tip: sp.tip || '', etapes: sp.etapes, pages: sp.pages || [], meta: sp.meta || {}, corrige: sp.etapes.flatMap((e) => e.corrige), saisie: { type: 'etapes' } }; } };
   Object.keys(TYPES).forEach((t) => { exo[t] = (sp) => creer(t, sp); });
   Object.assign(P, { exo, CODES, libelle });
 })(globalThis);

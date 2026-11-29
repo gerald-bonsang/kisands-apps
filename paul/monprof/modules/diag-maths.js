@@ -9,6 +9,24 @@
   const facteur = (v) => (v > 0 ? `x \u2212 ${v}` : `x + ${-v}`);
   const aff = (n) => String(n).replace('-', '\u2212');
 
+  /* ---------- rappels affichés avant chaque série ---------- */
+  const RAPPELS = {
+    fractions: { points: ["Pour additionner ou soustraire, mets les fractions sur le même dénominateur.",
+      "Diviser par une fraction, c'est multiplier par son inverse.", "Simplifie à la fin : divise en haut et en bas par le même nombre."], pages: PG },
+    equations_1er: { points: ["Une équation reste vraie si tu fais la même chose des deux côtés.",
+      "Un terme qui change de côté change de signe.", "Regroupe les x d'un côté et les nombres de l'autre. Divise ensuite par le coefficient de x."], pages: PG },
+    factorisation: { points: ["Factoriser, c'est écrire une somme sous forme de produit.",
+      "Mise en évidence : sors le facteur commun à tous les termes.", "a² − b² = (a − b)(a + b). a² + 2ab + b² = (a + b)². a² − 2ab + b² = (a − b)².",
+      "Vérifie toujours en développant ton résultat."], pages: PG },
+    produit_nul: { points: ["Un produit est nul si au moins un facteur est nul.",
+      "Résous chaque facteur égal à 0, séparément.", "Écris S = {…} avec toutes les solutions."], pages: PG },
+    conditions_existence: { points: ["Un dénominateur ne vaut jamais 0.",
+      "Pose chaque dénominateur égal à 0 et résous : ces valeurs sont interdites.", "On écrit les CE ainsi : x ≠ a."], pages: PG },
+    equations_fractionnaires: { points: ["Commence par écrire les CE : x ≠ a.",
+      "Multiplie par le dénominateur ou fais le produit en croix, puis résous.", "Compare chaque solution aux CE. Une solution interdite est rejetée.",
+      "S'il ne reste rien, S = ∅."], pages: PG },
+  };
+
   /* ---------- 1. fractions ---------- */
   const DEN = [2, 3, 4, 5, 6, 8, 9, 10, 12];
   function genFracA(rng) {
@@ -18,7 +36,7 @@
     const bonne = plus ? x.add(y) : x.sub(y); const ppcm = (b * d) / P.pgcd(b, d);
     const autre = plus ? x.sub(y) : x.add(y);
     return exo.fraction({
-      enonce: `Calcule ${a}/${b} ${plus ? '+' : '\u2212'} ${c}/${d}. Donne la fraction simplifiée.`,
+      tip: 'Mets les deux fractions sur le même dénominateur, puis calcule avec les numérateurs.', enonce: `Calcule ${a}/${b} ${plus ? '+' : '\u2212'} ${c}/${d}. Donne la fraction simplifiée.`,
       bonne: bonne.toString(), affiche: bonne.affiche(),
       erreurs: [
         { code: 'fractions_terme_a_terme', saisie: F(a + s * c, b + d).toString() },
@@ -34,7 +52,7 @@
     do { b = rng.pick(DEN); d = rng.pick(DEN); a = rng.int(1, 9); c = rng.int(1, 9); } while (F(a, b).eq(F(c, d)) || F(a + c, b + d).eq(F(a * d, b * c)));
     const x = F(a, b); const y = F(c, d); const bonne = x.div(y);
     return exo.fraction({
-      enonce: `Calcule ${a}/${b} \u00f7 ${c}/${d}. Donne la fraction simplifiée.`,
+      tip: 'Diviser par une fraction, c\'est multiplier par son inverse.', enonce: `Calcule ${a}/${b} \u00f7 ${c}/${d}. Donne la fraction simplifiée.`,
       bonne: bonne.toString(), affiche: bonne.affiche(),
       erreurs: [
         { code: 'division_non_inversee', saisie: x.mul(y).toString() },
@@ -54,7 +72,7 @@
     const err = [{ code: 'signe_non_change', saisie: F(c + b, a).toString() }, { code: 'terme_oublie', saisie: F(c, a).toString() }];
     if (c - b !== 0) err.splice(1, 0, { code: 'division_inversee', saisie: F(a, c - b).toString() });
     return exo.fraction({
-      enonce: `Résous ${a}x ${sig(b)} = ${aff(c)}.`, bonne: String(x), affiche: `x = ${aff(x)}`, erreurs: err,
+      tip: 'Retire d\'abord le terme constant des deux côtés, puis divise par le coefficient de x.', enonce: `Résous ${a}x ${sig(b)} = ${aff(c)}.`, bonne: String(x), affiche: `x = ${aff(x)}`, erreurs: err,
       corrige: [`On retire ${aff(b)} de chaque côté : ${a}x = ${aff(c - b)}.`, `On divise par ${a} : x = ${aff(x)}.`], pages: [PG], meta: { a, b, c },
     });
   }
@@ -65,7 +83,7 @@
     const err = [{ code: 'signe_non_change', saisie: F(d + b, a - c).toString() }, { code: 'x_mal_regroupes', saisie: F(d - b, a + c).toString() }, { code: 'coefficient_oublie', saisie: F(d - b, a).toString() }];
     if (d - b !== 0) err.push({ code: 'division_inversee', saisie: F(a - c, d - b).toString() });
     return exo.fraction({
-      enonce: `Résous ${a}x ${sig(b)} = ${c}x ${sig(d)}.`, bonne: bonne.toString(), affiche: `x = ${bonne.affiche()}`, erreurs: err,
+      tip: 'Regroupe les x d\'un côté et les nombres de l\'autre. Un terme qui change de côté change de signe.', enonce: `Résous ${a}x ${sig(b)} = ${c}x ${sig(d)}.`, bonne: bonne.toString(), affiche: `x = ${bonne.affiche()}`, erreurs: err,
       corrige: [`On regroupe les x à gauche : ${a - c}x = ${aff(d - b)}.`, `On divise par ${a - c} : x = ${bonne.affiche()}.`], pages: [PG], meta: { a, b, c, d },
     });
   }
@@ -75,10 +93,10 @@
   const poly = (a2, a1, a0) => { const t = [[a2, 2], [a1, 1], [a0, 0]].filter(([c]) => c); return t.map(([c, p], i) => `${i === 0 ? (c < 0 ? '\u2212' : '') : (c < 0 ? ' \u2212 ' : ' + ')}${mon(c, p)}`).join(''); };
   const bin = (a, b) => `${a === 1 ? '' : a}x ${sgn(b)} ${Math.abs(b)}`;
   const mul = (p, q) => [p[0] * q[0], p[0] * q[1] + p[1] * q[0], p[1] * q[1]];
-  function choix(rng, enonce, bonne, fausses, cible, corrige) {
+  function choix(rng, enonce, bonne, fausses, cible, corrige, tip) {
     const opts = rng.shuffle([{ ...bonne, code: null }, ...fausses]).map((o, i) => ({ ...o, id: 'abcd'[i] }));
     return exo.choix({
-      enonce, bonne: opts.find((o) => !o.code).id, affiche: opts.find((o) => !o.code).texte, saisie: { options: opts.map((o) => ({ id: o.id, texte: o.texte })) },
+      enonce, tip, bonne: opts.find((o) => !o.code).id, affiche: opts.find((o) => !o.code).texte, saisie: { options: opts.map((o) => ({ id: o.id, texte: o.texte })) },
       erreurs: opts.filter((o) => o.code).map((o) => ({ code: o.code, saisie: o.id })), corrige, pages: [PG],
       meta: { cible, options: opts.map((o) => ({ id: o.id, poly: o.poly, correct: !o.code })) },
     });
@@ -93,7 +111,7 @@
       { code: 'facteur_x_perdu', texte: `${g}(${bin(p, q)})`, poly: [0, A, B] },
     ];
     return choix(rng, `Factorise ${poly(A, B, 0)}.`, bonne, fausses, [A, B, 0],
-      [`Facteur commun : ${g}x.`, `On divise chaque terme par ${g}x.`, `${poly(A, B, 0)} = ${bonne.texte}.`]);
+      [`Facteur commun : ${g}x.`, `On divise chaque terme par ${g}x.`, `${poly(A, B, 0)} = ${bonne.texte}.`], 'Cherche le plus grand facteur commun, nombre et x. Vérifie en développant.');
   }
   function genFactoB(rng) {
     const a = rng.int(2, 9);
@@ -104,7 +122,7 @@
         { code: 'racine_carree_oubliee', texte: `(x \u2212 ${a * a})(x + ${a * a})`, poly: mul([1, -a * a], [1, a * a]) },
         { code: 'produit_remarquable_confondu', texte: `(x + ${a})²`, poly: mul([1, a], [1, a]) },
       ];
-      return choix(rng, `Factorise x² \u2212 ${a * a}.`, bonne, fausses, [1, 0, -a * a], [`${a * a} est le carré de ${a}.`, `a² \u2212 b² = (a \u2212 b)(a + b).`, `Donc x² \u2212 ${a * a} = ${bonne.texte}.`]);
+      return choix(rng, `Factorise x² \u2212 ${a * a}.`, bonne, fausses, [1, 0, -a * a], [`${a * a} est le carré de ${a}.`, `a² \u2212 b² = (a \u2212 b)(a + b).`, `Donc x² \u2212 ${a * a} = ${bonne.texte}.`], 'Repère a² \u2212 b². Il se factorise en (a \u2212 b)(a + b). Vérifie en développant.');
     }
     const s = rng.pick([1, -1]); const ch = s > 0 ? '+' : '\u2212';
     const bonne = { texte: `(x ${ch} ${a})²`, poly: mul([1, s * a], [1, s * a]) };
@@ -114,7 +132,7 @@
       { code: 'racine_carree_oubliee', texte: `(x ${ch} ${a * a})²`, poly: mul([1, s * a * a], [1, s * a * a]) },
     ];
     return choix(rng, `Factorise ${poly(1, s * 2 * a, a * a)}.`, bonne, fausses, [1, s * 2 * a, a * a],
-      [`Le double produit vaut 2 × x × ${a}.`, `a² ${ch} 2ab + b² = (a ${ch} b)².`, `Donc ${bonne.texte}.`]);
+      [`Le double produit vaut 2 × x × ${a}.`, `a² ${ch} 2ab + b² = (a ${ch} b)².`, `Donc ${bonne.texte}.`], 'Repère a² ± 2ab + b². Il se factorise en un carré. Vérifie en développant.');
   }
 
   /* ---------- 4. produit nul ---------- */
@@ -123,7 +141,7 @@
     let p, q; do { p = rng.int(-7, 7); q = rng.int(-7, 7); } while (!p || !q || p === q);
     const bonne = [F(-p), F(-q)];
     return exo.ensemble({
-      enonce: `Résous (${facteur(-p)})(${facteur(-q)}) = 0.`, bonne: S(bonne), affiche: S(bonne),
+      tip: 'Un produit est nul si un facteur est nul. Résous chaque facteur.', enonce: `Résous (${facteur(-p)})(${facteur(-q)}) = 0.`, bonne: S(bonne), affiche: S(bonne),
       erreurs: [{ code: 'signe_racine_inverse', saisie: S([F(p), F(q)]) }, { code: 'une_seule_solution', saisie: S([F(-p)]) }, { code: 'facteurs_additionnes', saisie: S([F(-(p + q), 2)]) }],
       corrige: ['Un produit est nul si un facteur est nul.', `${facteur(-p)} = 0 donne x = ${aff(-p)}.`, `${facteur(-q)} = 0 donne x = ${aff(-q)}.`], pages: [PG], meta: {},
     });
@@ -133,7 +151,7 @@
     do { a = rng.int(2, 4); c = rng.int(1, 3); b = rng.int(-9, 9); d = rng.int(-9, 9); } while (!b || !d || F(-b, a).eq(F(-d, c)));
     const bonne = [F(-b, a), F(-d, c)];
     return exo.ensemble({
-      enonce: `Résous (${bin(a, b)})(${bin(c, d)}) = 0.`, bonne: S(bonne), affiche: S(bonne),
+      tip: 'Un produit est nul si un facteur est nul. Résous chaque facteur.', enonce: `Résous (${bin(a, b)})(${bin(c, d)}) = 0.`, bonne: S(bonne), affiche: S(bonne),
       erreurs: [{ code: 'signe_racine_inverse', saisie: S([F(b, a), F(d, c)]) }, { code: 'coefficient_oublie', saisie: S([F(-b), F(-d)]) }, { code: 'une_seule_solution', saisie: S([F(-b, a)]) }],
       corrige: ['Un produit est nul si un facteur est nul.', `${bin(a, b)} = 0 donne x = ${bonne[0].affiche()}.`, `${bin(c, d)} = 0 donne x = ${bonne[1].affiche()}.`], pages: [PG], meta: {},
     });
@@ -145,7 +163,7 @@
     const k = rng.int(2, 9); let a = 0; while (!a) a = rng.int(-9, 9);
     const v = F(-a); const bonne = [v];
     return exo.ensemble({
-      enonce: `Donne les CE de ${k}/(${facteur(-a)}).`, bonne: ceTexte(bonne), affiche: ceTexte(bonne),
+      tip: 'Pose le dénominateur égal à 0 et résous : cette valeur est interdite.', enonce: `Donne les CE de ${k}/(${facteur(-a)}).`, bonne: ceTexte(bonne), affiche: ceTexte(bonne),
       erreurs: [{ code: 'CE_signe_inverse', saisie: ceTexte([F(a)]) }, { code: 'CE_oubliee', saisie: 'aucune' },
         { code: 'denominateur_non_resolu', saisie: ceTexte([F(k)]), indice: 'Seul le dénominateur compte. Pose-le égal à 0.' }],
       corrige: [`Le dénominateur ne peut pas valoir 0 : ${facteur(-a)} = 0.`, `Donc x = ${aff(-a)} est interdit. CE : x \u2260 ${v.affiche()}.`], pages: [PG], meta: { ce: [v.toString()] },
@@ -156,7 +174,7 @@
       const a = rng.int(2, 4); let b = 0; while (!b) b = rng.int(-9, 9);
       const v = F(-b, a);
       return exo.ensemble({
-        enonce: `Donne les CE de 5/(${bin(a, b)}).`, bonne: ceTexte([v]), affiche: ceTexte([v]),
+        tip: 'Pose le dénominateur égal à 0 et résous. Pense à diviser par le coefficient de x.', enonce: `Donne les CE de 5/(${bin(a, b)}).`, bonne: ceTexte([v]), affiche: ceTexte([v]),
         erreurs: [{ code: 'CE_signe_inverse', saisie: ceTexte([F(b, a)]) }, { code: 'denominateur_non_resolu', saisie: ceTexte([F(-b)]), indice: `Après ${aff(-b)}, divise encore par ${a}.` }, { code: 'CE_oubliee', saisie: 'aucune' }],
         corrige: [`${bin(a, b)} = 0 donne ${a}x = ${aff(-b)}.`, `Donc x = ${v.affiche()} est interdit. CE : x \u2260 ${v.affiche()}.`], pages: [PG], meta: { ce: [v.toString()] },
       });
@@ -164,7 +182,7 @@
     let p, q; do { p = rng.int(-6, 6); q = rng.int(-6, 6); } while (!p || !q || p === q);
     const bonne = [F(-p), F(-q)].sort((x, y) => x.valeur() - y.valeur());
     return exo.ensemble({
-      enonce: `Donne les CE de 1/(${facteur(-p)}) + 3/(${facteur(-q)}).`, bonne: ceTexte(bonne), affiche: ceTexte(bonne),
+      tip: 'Chaque dénominateur donne sa propre valeur interdite.', enonce: `Donne les CE de 1/(${facteur(-p)}) + 3/(${facteur(-q)}).`, bonne: ceTexte(bonne), affiche: ceTexte(bonne),
       erreurs: [{ code: 'une_seule_CE', saisie: ceTexte([F(-p)]) }, { code: 'CE_signe_inverse', saisie: ceTexte([F(p), F(q)]) }, { code: 'CE_oubliee', saisie: 'aucune' }],
       corrige: [`${facteur(-p)} = 0 donne x = ${aff(-p)}.`, `${facteur(-q)} = 0 donne x = ${aff(-q)}.`, `CE : ${ceTexte(bonne)}.`], pages: [PG], meta: { ce: bonne.map(String) },
     });
@@ -174,7 +192,7 @@
   const rejette = (cands, ce) => cands.filter((c) => !ce.some((e) => e.eq(c)));
   function exoFrac(enonce, ce, cands, erreurs, corrige) {
     const sol = rejette(cands, ce);
-    return exo.ensemble({ enonce, bonne: S(sol), affiche: S(sol), erreurs, corrige, pages: [PG],
+    return exo.ensemble({ enonce, tip: ce.length > 1 ? 'Écris les CE, fais le produit en croix, puis compare ta solution aux CE.' : 'Écris les CE, simplifie, puis compare ta solution aux CE.', bonne: S(sol), affiche: S(sol), erreurs, corrige, pages: [PG],
       meta: { ce: ce.map(String), candidats: cands.map(String), solution: sol.map(String) } });
   }
   function genFracEqA(rng) {
@@ -213,12 +231,12 @@
     description: 'Je cherche où ça coince, des fractions aux équations avec CE.',
     sources: [PG],
     maillons: [
-      { id: 'fractions', titre: 'Fractions numériques', generateurs: [{ id: 'frac_a', genere: genFracA }, { id: 'frac_b', genere: genFracB }] },
-      { id: 'equations_1er', titre: 'Équations du premier degré', generateurs: [{ id: 'eq1_a', genere: genEqA }, { id: 'eq1_b', genere: genEqB }] },
-      { id: 'factorisation', titre: 'Factorisation', generateurs: [{ id: 'facto_a', genere: genFactoA }, { id: 'facto_b', genere: genFactoB }] },
-      { id: 'produit_nul', titre: 'Produit nul', generateurs: [{ id: 'nul_a', genere: genNulA }, { id: 'nul_b', genere: genNulB }] },
-      { id: 'conditions_existence', titre: "Conditions d'existence", generateurs: [{ id: 'ce_a', genere: genCEA }, { id: 'ce_b', genere: genCEB }] },
-      { id: 'equations_fractionnaires', titre: 'Équations fractionnaires avec rejet', generateurs: [{ id: 'fraceq_a', genere: genFracEqA }, { id: 'fraceq_b', genere: genFracEqB }] },
+      { id: 'fractions', titre: 'Fractions numériques', rappel: RAPPELS.fractions, generateurs: [{ id: 'frac_a', genere: genFracA }, { id: 'frac_b', genere: genFracB }] },
+      { id: 'equations_1er', titre: 'Équations du premier degré', rappel: RAPPELS.equations_1er, generateurs: [{ id: 'eq1_a', genere: genEqA }, { id: 'eq1_b', genere: genEqB }] },
+      { id: 'factorisation', titre: 'Factorisation', rappel: RAPPELS.factorisation, generateurs: [{ id: 'facto_a', genere: genFactoA }, { id: 'facto_b', genere: genFactoB }] },
+      { id: 'produit_nul', titre: 'Produit nul', rappel: RAPPELS.produit_nul, generateurs: [{ id: 'nul_a', genere: genNulA }, { id: 'nul_b', genere: genNulB }] },
+      { id: 'conditions_existence', titre: "Conditions d'existence", rappel: RAPPELS.conditions_existence, generateurs: [{ id: 'ce_a', genere: genCEA }, { id: 'ce_b', genere: genCEB }] },
+      { id: 'equations_fractionnaires', titre: 'Équations fractionnaires avec rejet', rappel: RAPPELS.equations_fractionnaires, generateurs: [{ id: 'fraceq_a', genere: genFracEqA }, { id: 'fraceq_b', genere: genFracEqB }] },
     ],
   });
 })(globalThis);
