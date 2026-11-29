@@ -1,7 +1,7 @@
 /* Suivi : état versionné, révision espacée, bilan parent, export/import. Logique pure, sans DOM. */
 (function (G) {
   const P = (G.PPC = G.PPC || {});
-  const SCHEMA = 1;
+  const SCHEMA = 2;
   const CLE = 'ppc.progression';
   const REVISIONS = [1, 3, 7];
   const MARQUE = '---DONNEES---';
@@ -28,10 +28,10 @@
   const ecartJours = (a, b) => Math.round((Date.UTC(...b.split('-').map((v, i) => (i === 1 ? v - 1 : +v))) - Date.UTC(...a.split('-').map((v, i) => (i === 1 ? v - 1 : +v)))) / 86400000);
 
   function etatVide(date) {
-    return { schema: SCHEMA, cree: date, xp: 0, serieMax: 0, comp: {}, codes: {}, diag: {}, revision: [], seances: [], modules: {}, trophees: {}, flags: {} };
+    return { schema: SCHEMA, cree: date, xp: 0, serieMax: 0, comp: {}, codes: {}, diag: {}, revision: [], seances: [], modules: {}, trophees: {}, flags: {}, guide: [] };
   }
-  /* Migrations : une fonction par version quittée. Aucune pour l'instant (schéma 1). */
-  const MIGRATIONS = {};
+  /* Migrations : une fonction par version quittée. 1 vers 2 : ajout du journal du guide d'équations. */
+  const MIGRATIONS = { 1: (e) => ({ ...e, schema: 2, guide: [] }) };
   function migrer(data, date) {
     if (!data || typeof data !== 'object') return etatVide(date);
     if (typeof data.schema !== 'number') throw new Error('Données sans numéro de version.');
@@ -87,6 +87,19 @@
     return e;
   }
 
+  /* Guide d'équations : une entrée par équation travaillée, et les résultats de chaque étape (premier essai). */
+  function enregistrerGuide(etat, r) {
+    const e = copie(etat);
+    e.guide = [...(e.guide || []), { d: r.d, t: r.t, eq: String(r.eq).slice(0, 60), n: r.n, ok: r.ok, mt: r.mt, ps: r.ps, fin: !!r.fin }].slice(-30);
+    for (const s of r.steps) {
+      const c = (e.comp[`guide:${s.id}`] = e.comp[`guide:${s.id}`] || { t: 0, ok: 0, codes: {} });
+      c.t += 1;
+      if (s.statut === 'ok' && s.essais === 1) c.ok += 1;
+      s.codes.forEach((code) => { c.codes[code] = (c.codes[code] || 0) + 1; e.codes[code] = (e.codes[code] || 0) + 1; });
+    }
+    return e;
+  }
+
   function enregistrerSeance(etat, s) {
     const e = copie(etat);
     e.seances.push(s);
@@ -119,6 +132,7 @@
       date, xp: etat.xp, division: division(etat.xp), serie: serieJours(etat, date), joursActifs: new Set(sem.map((s) => s.d)).size,
       seances7: sem.length, terminees7: sem.filter((s) => s.fin).length, formats, competences, erreurs,
       diagnostics: etat.diag, revisionsEnAttente: etat.revision.length, trophees: Object.keys(etat.trophees).length,
+      guide: { equations: (etat.guide || []).length, ok: (etat.guide || []).reduce((a, g) => a + g.ok, 0), montre: (etat.guide || []).reduce((a, g) => a + g.mt, 0), passe: (etat.guide || []).reduce((a, g) => a + g.ps, 0), dernieres: (etat.guide || []).slice(-5) },
     };
   }
   const pct = (a, b) => (b ? `${Math.round((100 * a) / b)} %` : 'Je ne sais pas');
@@ -136,6 +150,7 @@
     L.push(`Compétences, les plus faibles d'abord (réussies/essais, premier essai) : ${b.competences.slice(0, MAX_COMP).map((c) => `${c.id} ${c.ok}/${c.t}`).join(' ; ') || 'aucune donnée'}${plus}`);
     L.push(`Erreurs fréquentes : ${b.erreurs.map((x) => `${x.code} x${x.n}`).join(' ; ') || 'aucune donnée'}`);
     L.push(`Révisions en attente : ${b.revisionsEnAttente}`);
+    if (b.guide.equations) L.push(`Guide d'équations : ${b.guide.equations} équations. Étapes réussies seul ${b.guide.ok}, montrées ${b.guide.montre}, passées ${b.guide.passe}. Dernières : ${b.guide.dernieres.map((g) => `${g.eq} [${g.ok}/${g.mt}/${g.ps}]`).join(' ; ')}`);
     return L.join('\n');
   }
   /* Niveaux de réduction successifs : on sacrifie d'abord l'historique, jamais la validité des données. */
@@ -146,12 +161,14 @@
     if (niveau >= 1) e.revision = e.revision.slice(0, [99, 20, 15, 8, 5, 3, 0][niveau]);
     if (niveau >= 2) Object.values(e.diag).forEach((d) => Object.values(d.maillons).forEach((m) => { if (m.codes) m.codes = m.codes.slice(0, niveau >= 5 ? 0 : 2); }));
     if (niveau >= 3) Object.values(e.comp).forEach((c) => { c.codes = {}; });
+    const gardeGuide = [30, 10, 5, 0, 0, 0, 0][niveau];
+    e.guide = gardeGuide ? (e.guide || []).slice(-gardeGuide) : [];
     if (niveau >= 4) e.codes = {};
     if (niveau >= 5) {
       e.comp = Object.fromEntries(Object.entries(e.comp).sort((a, b) => a[1].ok / (a[1].t || 1) - b[1].ok / (b[1].t || 1)).slice(0, 25));
       e.trophees = {};
     }
-    if (niveau >= 6) return { schema: e.schema, cree: e.cree, xp: e.xp, serieMax: e.serieMax, comp: {}, codes: {}, diag: {}, revision: [], seances: [], modules: {}, trophees: {}, flags: {} };
+    if (niveau >= 6) return { schema: e.schema, cree: e.cree, xp: e.xp, serieMax: e.serieMax, comp: {}, codes: {}, diag: {}, revision: [], seances: [], modules: {}, trophees: {}, flags: {}, guide: [] };
     return e;
   }
   /* Export : partie lisible pour Gérald, puis données compactes pour restaurer ; 5 000 caractères maximum. */
@@ -173,5 +190,5 @@
   }
 
   Object.assign(P, { SCHEMA, CLE, REVISIONS, TROPHEES, DIVISIONS, MARQUE, LIMITE_EXPORT, aujourdhui, ajouterJours, ecartJours, etatVide, migrer, division, prochainSeuil,
-    enregistrerReponse, revisionsDues, resultatRevision, echeance, enregistrerDiagnostic, enregistrerSeance, ajouterXP, serieJours, evaluerTrophees, bilan, texteLisible, exporter, importer });
+    enregistrerReponse, revisionsDues, resultatRevision, echeance, enregistrerDiagnostic, enregistrerGuide, enregistrerSeance, ajouterXP, serieJours, evaluerTrophees, bilan, texteLisible, exporter, importer });
 })(globalThis);

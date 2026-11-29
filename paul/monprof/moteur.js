@@ -87,7 +87,7 @@
       let essais = 0; let premier = null; let fini = false;
       const retour = h('div', { class: 'retour', 'aria-live': 'polite', hidden: true });
       const zone = h('div', {});
-      const voir = (cls, ...c) => { retour.hidden = false; retour.className = `retour ${cls}`; retour.replaceChildren(...c); };
+      const voir = (cls, ...c) => { retour.hidden = false; retour.className = `retour ${cls}`; retour.replaceChildren(...c.filter(Boolean)); };
       const liste = (l) => h('ol', {}, l.map((x) => h('li', {}, x)));
       function terminer(ok, code) {
         fini = true; zone.replaceChildren(); clearInterval(minuteur);
@@ -249,6 +249,8 @@
         seuil ? h('div', { class: 'barre', role: 'progressbar', 'aria-valuenow': etat.xp, 'aria-valuemax': seuil }, h('i', { style: `width:${Math.min(100, (100 * etat.xp) / seuil)}%` })) : null,
         h('p', { class: 'doux' }, `Série : ${P.serieJours(etat, date)} jour(s). Trophées : ${Object.keys(etat.trophees).length}.`)),
       h('div', { class: 'carte' }, h('h2', {}, 'Séance du jour'), h('p', {}, resume), bouton('Jouer', () => lancerSeance(), 'primaire')),
+      h('div', { class: 'carte' }, h('h2', {}, 'Je coince sur une équation'), h('p', { class: 'doux' }, 'Tape ton équation de maths. Je te guide pas à pas.'),
+        bouton('Je coince sur une équation en maths', () => { if (P.ui && P.ui.guide) P.ui.guide(); }, 'plein')),
       h('div', { class: 'carte' }, h('h2', {}, 'Détection de talents'), ...diags),
       bouton('Bilan parent', bilanParent, 'plein', 'bilan'));
   }
@@ -300,6 +302,9 @@
     globalThis.PPC_REGISTRE = registre;
     sauver(etat); accueil();
   }
+  /* Outils partagés avec les écrans complémentaires (guide d'équations). */
+  P.ui = { h, bouton, icone, montrer, accueil, maj };
+
   /* Bascule clair / sombre, comme sur le site : le choix est gardé sur cet appareil. */
   const boutonTheme = document.getElementById('theme');
   if (boutonTheme) boutonTheme.addEventListener('click', () => {

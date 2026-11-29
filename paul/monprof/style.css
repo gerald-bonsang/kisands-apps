@@ -76,4 +76,16 @@ table{width:100%;border-collapse:collapse;font-size:.95rem} td,th{text-align:lef
 th{font:500 .72rem/1.2 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-mute)}
 .alerte{border:1px solid var(--rose-hover);background:color-mix(in srgb,var(--rose) 22%,var(--bg));border-radius:var(--radius);padding:12px 14px;margin-bottom:14px}
 svg.ico{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* guide d'équation : clavier mathématique pour téléphone */
+.saisie{font-size:1.25rem}
+.clavier{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0}
+.touche{min-height:48px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 1.15rem/1 var(--font-mono);cursor:pointer;touch-action:manipulation}
+.touche:hover{border-color:var(--ink-mute)} .touche:active{background:var(--rose)}
+.touche.action{color:var(--ink-soft)}
+.etat{font-size:1.4rem;font-weight:500;letter-spacing:-.015em;line-height:1.35;overflow-wrap:anywhere;margin:4px 0 14px}
+.rappel-guide{margin:0 0 12px;padding:10px 14px;border-radius:var(--radius);background:var(--surface);font-size:.98rem}
+.rappel-guide ul{margin:6px 0 0;padding-left:20px} .rappel-guide li{margin:0 0 4px}
+.aideguide{display:grid;gap:8px;margin-top:14px}
+.exemples{margin:12px 0}
+.plan{padding-left:22px;margin:8px 0 14px} .plan li{margin:0 0 4px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
