@@ -31,7 +31,8 @@
   const racine = document.getElementById('app');
   let minuteurs = [];
   const arreter = () => { minuteurs.forEach(clearInterval); minuteurs = []; };
-  function montrer(...noeuds) { arreter(); racine.replaceChildren(...noeuds.filter(Boolean)); window.scrollTo(0, 0); }
+  let surAccueil = false;
+  function montrer(...noeuds) { arreter(); surAccueil = false; racine.replaceChildren(...noeuds.filter(Boolean)); window.scrollTo(0, 0); }
   const graine = () => Math.floor(Math.random() * 2147483647);
 
   /* ---------- sauvegarde locale ---------- */
@@ -242,6 +243,7 @@
       return h('div', { class: 'ligne espace' }, h('span', {}, m.titre, fait ? h('span', { class: 'puce solide' }, 'Fait') : null), bouton(fait ? 'Refaire' : 'Lancer', () => lancerSeance(id), 'petit'));
     });
     montrer(
+      P.ui && P.ui.banniereMaj ? P.ui.banniereMaj() : null,
       avertissement ? h('div', { class: 'alerte' }, avertissement) : null, !stockageOk ? h('div', { class: 'alerte' }, 'La sauvegarde ne marche pas. Ouvre l\'application depuis l\'icône de l\'écran d\'accueil.') : null,
       erreursChargement.length ? h('div', { class: 'alerte' }, erreursChargement.join(' ; ')) : null,
       h('h1', {}, icone('balle'), ' Ta carrière'),
@@ -252,7 +254,9 @@
       h('div', { class: 'carte' }, h('h2', {}, 'Je coince sur une équation'), h('p', { class: 'doux' }, 'Tape ton équation de maths. Je te guide pas à pas.'),
         bouton('Je coince sur une équation en maths', () => { if (P.ui && P.ui.guide) P.ui.guide(); }, 'plein')),
       h('div', { class: 'carte' }, h('h2', {}, 'Détection de talents'), ...diags),
+      P.ui && P.ui.carteMaj ? P.ui.carteMaj() : null,
       bouton('Bilan parent', bilanParent, 'plein', 'bilan'));
+    surAccueil = true;
   }
 
   /* ---------- bilan parent, export, import ---------- */
@@ -292,7 +296,7 @@
   }
 
   /* ---------- démarrage ---------- */
-  const charger = (f) => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => ko(new Error(`Fichier introuvable : ${f}`)); document.head.append(s); });
+  const charger = (f) => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = f + P.majOutils.requeteVersion(globalThis.PPC_VERSION); s.onload = ok; s.onerror = () => ko(new Error(`Fichier introuvable : ${f}`)); document.head.append(s); });
   async function demarrer() {
     try { etat = P.migrer(lireStockage(), P.aujourdhui()); } catch (e) {
       try { localStorage.setItem('ppc.copie.abimee', localStorage.getItem(P.CLE) || ''); } catch (err) { /* copie impossible */ }
@@ -303,7 +307,7 @@
     sauver(etat); accueil();
   }
   /* Outils partagés avec les écrans complémentaires (guide d'équations). */
-  P.ui = { h, bouton, icone, montrer, accueil, maj };
+  P.ui = { h, bouton, icone, montrer, accueil, maj, surAccueil: () => surAccueil };
 
   /* Bascule clair / sombre, comme sur le site : le choix est gardé sur cet appareil. */
   const boutonTheme = document.getElementById('theme');
