@@ -21,13 +21,15 @@
   function xpReponse(essai) { return essai === 1 ? 10 : essai === 2 ? 5 : 0; }
   const xpFinSeance = (serie) => 20 + Math.min(serie, 10);
 
-  /* Maillon suivant d'un diagnostic en cours : 2 questions par maillon, arrêt au premier maillon cassé. */
+  const nbQuestions = (m) => m.questions || QUESTIONS_PAR_MAILLON;
+  /* Maillon suivant d'un diagnostic en cours : 2 questions par maillon (ou m.questions),
+     arrêt au premier maillon cassé, sauf si le maillon est déclaré non bloquant (bloquant: false). */
   function maillonSuivant(maillons, resultats) {
     for (const m of maillons) {
       const r = resultats[m.id];
       if (!r) return { maillon: m, index: 0 };
-      if (r.t < QUESTIONS_PAR_MAILLON) return { maillon: m, index: r.t };
-      if (r.ok === 0) return null;
+      if (r.t < nbQuestions(m)) return { maillon: m, index: r.t };
+      if (r.ok === 0 && m.bloquant !== false) return null;
     }
     return null;
   }
@@ -48,7 +50,7 @@
     ['id', 'type', 'titre', 'version', 'statut'].forEach((k) => { if (!m[k]) err.push(`champ manquant : ${k}`); });
     if (m.type === 'diagnostic') {
       if (!Array.isArray(m.maillons) || !m.maillons.length) err.push('maillons manquants');
-      else m.maillons.forEach((x) => { if (!x.id || !x.titre || (x.generateurs || []).length < QUESTIONS_PAR_MAILLON) err.push(`maillon incomplet : ${x.id}`); });
+      else m.maillons.forEach((x) => { if (!x.id || !x.titre || (x.generateurs || []).length < nbQuestions(x)) err.push(`maillon incomplet : ${x.id}`); });
     } else {
       if (!Array.isArray(m.explications) || m.explications.length !== 3) err.push('3 explications attendues');
       if (!Array.isArray(m.generateurs) || !m.generateurs.length) err.push('générateurs manquants');
@@ -61,5 +63,5 @@
     return m.generateurs;
   }
 
-  Object.assign(P, { FORMATS, ROTATION, ORDRE_DIAGNOSTICS, QUESTIONS_PAR_MAILLON, formatDuJour, xpReponse, xpFinSeance, maillonSuivant, planifierSeance, validerModule, generateurs });
+  Object.assign(P, { FORMATS, ROTATION, ORDRE_DIAGNOSTICS, QUESTIONS_PAR_MAILLON, nbQuestions, formatDuJour, xpReponse, xpFinSeance, maillonSuivant, planifierSeance, validerModule, generateurs });
 })(globalThis);

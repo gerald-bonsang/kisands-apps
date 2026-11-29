@@ -6,6 +6,9 @@
   /* Libellé pour Gérald, indice par défaut pour Paul (phrases de 15 mots maximum). */
   const CODES = {
     autre: ['Erreur non classée', 'Pas tout à fait. Refais le calcul étape par étape.'],
+    N_n_confondus: ['N et n confondus', 'N compte les entités. n compte les moles. Relis ce que chaque lettre désigne.'],
+    symboles_confondus: ['Symboles des grandeurs confondus', 'Relis le tableau des grandeurs : à chaque grandeur sa lettre.'],
+    unites_confondues: ['Unités des grandeurs confondues', 'Chaque grandeur a son unité : mol, entités par mol, gramme.'],
     temps: ['Temps écoulé', 'Prends le temps de bien lire, puis accélère petit à petit.'],
     illisible: ['Saisie illisible', "Je ne comprends pas ta saisie. Regarde l'aperçu sous la case."],
     indices_non_croises: ['Chiasme : indices non croisés', "Croise les valences : la valence de l'un devient l'indice de l'autre."],

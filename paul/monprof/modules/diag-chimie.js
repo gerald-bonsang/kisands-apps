@@ -5,6 +5,51 @@
   const n2 = (x) => fmtSig(x, 3);
   const P_CH = 'Fascicule chimie';
 
+  /* ---------- 0. la mole et le nombre d'entités (partie 2, p. 17 à 19) : les 3 premiers exercices ---------- */
+  const P_MOLE = `${P_CH} p. 17 à 19 et 26 (la mole, N, n, NA)`;
+  const N_MOL = [[0.2, '1/5'], [0.5, '1/2'], [0.25, '1/4'], [2, '2'], [3, '3'], [5, '5'], [10, '10'], [20, '20']];
+  const ENTITES = [['S', 'atomes'], ['Al', 'atomes'], ['Zn', 'atomes'], ['Fe', 'atomes'], ['K', 'atomes'], ['H2O', 'molécules'], ['CO2', 'molécules'], ['NH3', 'molécules'], ['HCl', 'molécules']];
+  const dEnt = (t) => (t === 'atomes' ? "d'atomes" : 'de molécules');
+  function genMoleN(rng) {
+    const [n, txt] = rng.pick(N_MOL); const [f, t] = rng.pick(ENTITES); const N = n * NA;
+    return exo.nombre({
+      enonce: `Combien ${dEnt(t)} y a-t-il dans ${txt} mol ${dEnt(t)} ${F(f)} ?`,
+      bonne: N, affiche: fmtSci(N), unite: t,
+      erreurs: [{ code: 'NA_oublie', saisie: n }, { code: 'operation_inversee', saisie: n / NA }, { code: 'puissance_de_10', saisie: n * NA / 10 }],
+      corrige: ['Une mole contient toujours 6 · 10²³ entités.', `N = n × NA = ${txt} × 6 · 10²³ = ${fmtSci(N)}.`], pages: [P_MOLE], meta: { f },
+    });
+  }
+  function genMoleMol(rng) {
+    const n = rng.pick([0.001, 0.04, 0.1, 0.5, 2, 4, 10, 100]); const [f, t] = rng.pick(ENTITES); const N = n * NA;
+    return exo.nombre({
+      enonce: `Combien de moles représentent ${fmtSci(N)} ${t} ${F(f)} ?`,
+      bonne: n, affiche: `${fmtSig(n, 3)} mol`, unite: 'mol',
+      erreurs: [{ code: 'operation_inversee', saisie: N * NA }, { code: 'NA_oublie', saisie: N }, { code: 'puissance_de_10', saisie: n * 10 }],
+      corrige: ['Une mole contient toujours 6 · 10²³ entités.', `n = N / NA = ${fmtSci(N)} / 6 · 10²³ = ${fmtSig(n, 3)} mol.`], pages: [P_MOLE], meta: { f },
+    });
+  }
+  /* Symboles et unités : à chaque grandeur sa lettre et son unité (tableau de synthèse p. 26). */
+  const SYMBOLES = [
+    ['la quantité de matière (le nombre de moles)', 'n', ['n', 'N', 'NA', 'm']], ["le nombre d'entités (atomes, molécules ou ions)", 'N', ['n', 'N', 'NA', 'm']],
+    ["le nombre d'Avogadro", 'NA', ['n', 'N', 'NA', 'm']],
+  ];
+  const UNITES_Q = [
+    ['la quantité de matière', 'mol', ['mol', 'g', 'entités/mol', 'g/mol']], ["le nombre d'Avogadro", 'entités/mol', ['mol', 'g', 'entités/mol', 'g/mol']],
+  ];
+  function genMoleSymbole(rng) {
+    const unite = rng.bool(0.4);
+    const [label, bonne, liste] = unite ? rng.pick(UNITES_Q) : rng.pick(SYMBOLES);
+    const opts = rng.shuffle(liste).map((t, i) => ({ id: 'abcd'[i], texte: t }));
+    const codeDe = (t) => (unite ? 'unites_confondues' : (t === 'N' && bonne === 'n') || (t === 'n' && bonne === 'N') ? 'N_n_confondus' : 'symboles_confondus');
+    return exo.choix({
+      enonce: unite ? `Quelle est l'unité de ${label} ?` : `Quelle lettre désigne ${label} ?`,
+      bonne: opts.find((o) => o.texte === bonne).id, affiche: bonne, saisie: { options: opts },
+      erreurs: opts.filter((o) => o.texte !== bonne).map((o) => ({ code: codeDe(o.texte), saisie: o.id })),
+      corrige: unite ? [`${label[0].toUpperCase()}${label.slice(1)} s'exprime en ${bonne}.`] : [`${label[0].toUpperCase()}${label.slice(1)} se note ${bonne}.`, 'N compte les entités. n compte les moles.'],
+      pages: [P_MOLE], meta: { symbole: bonne },
+    });
+  }
+
   /* ---------- 1. nom vers formule ---------- */
   function nomVersFormule(c, rng) {
     const nom = rng.pick(c.noms);
@@ -214,6 +259,7 @@
     description: 'Je cherche où ça coince, de la formule au problème complet.',
     sources: [`${P_CH} p. 2 à 36`],
     maillons: [
+      { id: 'mole', titre: "La mole et le nombre d'entités", questions: 3, bloquant: false, generateurs: [{ id: 'mole_N', genere: genMoleN }, { id: 'mole_mol', genere: genMoleMol }, { id: 'mole_symbole', genere: genMoleSymbole }] },
       { id: 'nomenclature', titre: 'Nom vers formule', generateurs: [{ id: 'nom_formule_a', genere: genNomA }, { id: 'nom_formule_b', genere: genNomB }] },
       { id: 'ponderation', titre: 'Pondération', generateurs: [{ id: 'pond_a', genere: genPondA }, { id: 'pond_b', genere: genPondB }] },
       { id: 'lecture_molaire', titre: 'Lecture molaire', generateurs: [{ id: 'molaire_a', genere: genMolA }, { id: 'molaire_b', genere: genMolB }] },
