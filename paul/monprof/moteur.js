@@ -41,12 +41,16 @@
   function maj(f) { etat = f(etat); if (!sauver(etat)) stockageOk = false; }
 
   /* ---------- saisie ---------- */
-  const AIDES = { nombre: ['·10^', '/', '-'], fraction: ['/', '-', ','], ensemble: ['{', '}', ';', '∅', '-', '/', '≠'], formule: ['(', ')'], expression: ['·', '/', '(', ')', '=', '+', '-'], texte: [] };
+  const AIDES = { nombre: ['·10^', '/', '-'], fraction: ['/', '-', ','], ensemble: ['{', '}', ';', '∅', '-', '/', '≠'], entiers: [',', '-'], formule: ['(', ')'], expression: ['·', '/', '(', ')', '=', '+', '-'], texte: [] };
   function apercu(type, t) {
     if (!t.trim()) return '';
     if (type === 'nombre') { const r = P.lireNombre(t); return r ? `Je lis : ${r.sci ? `${P.fmtSig(r.mant, 6)} · 10${P.exposant(r.exp)}` : P.fmtSig(r.valeur, 6)}` : 'Je ne comprends pas cette écriture.'; }
     if (type === 'formule') return P.compterAtomes(t) ? `Je lis : ${P.lire(P.nettoyerFormule(t))}` : 'Vérifie les majuscules et les parenthèses.';
     if (type === 'ensemble') { const r = P.lireEnsemble(t); return r ? `Je lis : ${r.vide ? 'S = ∅' : P.ecrireEnsemble(r.vals)}` : 'Je ne comprends pas cette écriture.'; }
+    if (type === 'entiers') {
+      const jetons = t.split(/[;,\s]+/).filter(Boolean); const vals = jetons.map((j) => P.Frac.lire(j));
+      return vals.length && vals.every((v) => v && v.frac.estEntier()) ? `Je lis : ${vals.map((v) => v.frac.affiche()).join(' ; ')}` : 'Écris des nombres entiers séparés par des virgules.';
+    }
     if (type === 'fraction') { const r = P.Frac.lire(String(t).replace(/^\s*x\s*=\s*/i, '')); return r ? `Je lis : ${r.frac.affiche()}` : 'Écris un nombre ou une fraction, comme 3/4.'; }
     return '';
   }

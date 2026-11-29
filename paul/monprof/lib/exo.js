@@ -9,6 +9,14 @@
     N_n_confondus: ['N et n confondus', 'N compte les entités. n compte les moles. Relis ce que chaque lettre désigne.'],
     symboles_confondus: ['Symboles des grandeurs confondus', 'Relis le tableau des grandeurs : à chaque grandeur sa lettre.'],
     unites_confondues: ['Unités des grandeurs confondues', 'Chaque grandeur a son unité : mol, entités par mol, gramme.'],
+    rejet_mauvaise_racine: ['Mauvaise solution rejetée (la valeur interdite est gardée)', 'On rejette la solution qui annule le dénominateur, pas l\'autre.'],
+    denominateur_2a_oublie: ['2a oublié dans la formule du second degré', 'Dans x = (−b ± √Δ) / 2a, on divise par 2a, pas par a.'],
+    solution_zero_perdue: ['Solution x = 0 perdue (division par x)', 'Ne divise jamais par x : tu perds la solution x = 0.'],
+    horner_mauvais_signe: ['Racine prise avec le mauvais signe dans la grille de Horner', 'On divise par (x − r) : dans la grille, on utilise r, pas −r.'],
+    horner_somme_mal_faite: ['Grille de Horner : report ou somme mal fait', 'Chaque case = coefficient + r × case précédente du résultat.'],
+    reste_inclus: ['Reste inclus dans le quotient', 'Le dernier nombre de la grille est le reste. Il n\'entre pas dans le quotient.'],
+    racine_de_depart_oubliee: ['Racine de départ oubliée', 'P(x) = 0 a aussi la racine de départ, en plus de celles du quotient.'],
+    candidat_non_verifie: ['Racine choisie sans la vérifier', 'Calcule P(r) pour chaque candidat : une racine donne 0.'],
     temps: ['Temps écoulé', 'Prends le temps de bien lire, puis accélère petit à petit.'],
     illisible: ['Saisie illisible', "Je ne comprends pas ta saisie. Regarde l'aperçu sous la case."],
     indices_non_croises: ['Chiasme : indices non croisés', "Croise les valences : la valence de l'un devient l'indice de l'autre."],
@@ -139,6 +147,16 @@
         return v.every((x) => x !== null) ? v : null;
       },
       egal: (a, b) => a.every((x, i) => proche(x, b[i], 1e-9)),
+    },
+    entiers: {
+      lire: (r) => {
+        const t = String(r == null ? '' : r).replace(/[()[\]{}]/g, ' ').split(/[;,\s]+/).filter(Boolean);
+        if (!t.length) return null;
+        const v = [];
+        for (const x of t) { const f = Frac.lire(x); if (!f || !f.frac.estEntier()) return null; v.push(f.frac.n); }
+        return v;
+      },
+      egal: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
     },
     texte: {
       lire: (s) => { const t = normTexte(s).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(); return t || null; },
