@@ -1,0 +1,225 @@
+/* Diagnostic chimie : localise le premier maillon cassé de la chaîne UAA 3. */
+(function (G) {
+  const P = G.PPC;
+  const { exo, fmtSig, fmtSci, fmtDec, masseMolaire: MM, masseSansIndices, detailMM, lire: F, NA, VM, ELEMENTS } = P;
+  const n2 = (x) => fmtSig(x, 3);
+  const P_CH = 'Fascicule chimie';
+
+  /* ---------- 1. nom vers formule ---------- */
+  function nomVersFormule(c, rng) {
+    const nom = rng.pick(c.noms);
+    const { cat, an } = c;
+    return exo.formule({
+      enonce: `Écris la formule de : ${nom}.`,
+      bonne: c.formule, affiche: F(c.formule),
+      erreurs: P.fautesFormule(c),
+      corrige: [`Symboles : ${cat.f} et ${an.f}.`, `Valences : ${cat.f} vaut ${cat.val}, ${an.f} vaut ${an.val}.`,
+        "Chiasme : la valence de chaque symbole devient l'indice de l'autre.", `Formule : ${F(c.formule)}.`],
+      pages: [`${P_CH} p. 2 (chiasme), p. 8 et 10`], meta: { type: c.type, nom, formule: c.formule },
+    });
+  }
+  const genNomA = (rng) => nomVersFormule(P.composeAleatoire(rng, ['oxyde_metallique', 'sel_binaire', 'hydroxyde', 'acide_binaire']), rng);
+  function genNomB(rng) {
+    let c;
+    do { c = P.composeAleatoire(rng, ['sel_ternaire', 'sel_ternaire', 'hydroxyde']); } while (!c.formule.includes('('));
+    return nomVersFormule(c, rng);
+  }
+
+  /* ---------- 2. pondération ---------- */
+  const DIAT = { H2: 'H', O2: 'O', N2: 'N', Cl2: 'Cl', Br2: 'Br', I2: 'I', F2: 'F' };
+  const maxIndice = (f) => Math.max(1, ...(f.match(/\d+/g) || [1]).map(Number));
+  function exoPonderation(R, Pr) {
+    const coefs = P.ponderer(R, Pr); const tous = [...R, ...Pr];
+    const mono = tous.map((f) => DIAT[f] || f);
+    const coefsMono = P.ponderer(mono.slice(0, R.length), mono.slice(R.length));
+    const suivant = coefs.map((c, i) => (i === coefs.length - 1 ? c + 1 : c));
+    const classerCoefficients = (a) => {
+      if (a.length !== tous.length) return null;
+      if (a.every((x) => x === 1)) return 'pas_pondere';
+      if (P.equilibree(a, R, Pr)) return 'coefficients_non_reduits';
+      return 'atomes_non_conserves';
+    };
+    return exo.coefficients({
+      enonce: `Pondère cette équation : ${F(P.ecrireEquation(R, Pr))}.`,
+      saisie: { reactifs: R.map(F), produits: Pr.map(F) },
+      bonne: coefs,
+      affiche: F(P.ecrireEquation(R, Pr, coefs)),
+      classerCoefficients,
+      erreurs: [
+        { code: 'pas_pondere', saisie: tous.map(() => 1) },
+        { code: 'diatomique_oubliee', saisie: coefsMono },
+        { code: 'coefficients_non_reduits', saisie: coefs.map((c) => c * 2) },
+        { code: 'indice_coefficient_confondus', saisie: tous.map(maxIndice) },
+        { code: 'atomes_non_conserves', saisie: suivant },
+      ],
+      corrige: ['Compte les atomes de chaque élément, des deux côtés.', "Ajoute des coefficients devant les formules, jamais dans les formules.",
+        `Équation pondérée : ${F(P.ecrireEquation(R, Pr, coefs))}.`, 'Contrôle : chaque atome est en nombre égal des deux côtés.'],
+      pages: [`${P_CH} p. 11 et 12 (pondération)`], meta: { reactifs: R, produits: Pr, coefs },
+    });
+  }
+  const genPondA = (rng) => { const [R, Pr] = rng.pick(P.EQUATIONS.slice(0, 13)); return exoPonderation(R, Pr); };
+  function genPondB(rng) {
+    if (rng.bool(0.65)) { const [R, Pr] = P.neutralisation(rng); return exoPonderation(R, Pr); }
+    const [R, Pr] = rng.pick(P.EQUATIONS.slice(13)); return exoPonderation(R, Pr);
+  }
+
+  /* ---------- 3. lecture molaire ---------- */
+  function exoMolaire(rng, versProduit) {
+    let R, Pr, coefs, d, t;
+    do {
+      [R, Pr] = rng.pick(P.EQUATIONS); coefs = P.ponderer(R, Pr);
+      const idxR = R.map((_, i) => i); const idxP = Pr.map((_, i) => R.length + i);
+      d = rng.pick(versProduit ? idxR : idxP); t = rng.pick(versProduit ? idxP : idxR);
+    } while (coefs[d] === coefs[t]);
+    const tous = [...R, ...Pr]; const k = rng.int(1, 5);
+    const x = coefs[d] * k; const res = coefs[t] * k;
+    const phrase = versProduit ? `Avec ${x} mol de ${F(tous[d])}, combien de mol de ${F(tous[t])} obtient-on ?` : `Pour obtenir ${x} mol de ${F(tous[d])}, combien de mol de ${F(tous[t])} faut-il ?`;
+    return exo.nombre({
+      enonce: `Équation pondérée : ${F(P.ecrireEquation(R, Pr, coefs))}. ${phrase}`,
+      bonne: res, affiche: `${res} mol`, unite: 'mol', tol: 0.001,
+      erreurs: [{ code: 'coefficient_ignore', saisie: x }, { code: 'rapport_inverse', saisie: (x * coefs[d]) / coefs[t] }, { code: 'coefficient_non_divise', saisie: x * coefs[t] }],
+      corrige: [`Lecture molaire : ${coefs[d]} mol de ${F(tous[d])} pour ${coefs[t]} mol de ${F(tous[t])}.`,
+        `Rapport : ${coefs[t]} sur ${coefs[d]}.`, `n = ${x} × ${coefs[t]} / ${coefs[d]} = ${res} mol.`],
+      pages: [`${P_CH} p. 19 (lecture molaire), p. 35`], meta: { reactifs: R, produits: Pr, coefs },
+    });
+  }
+  const genMolA = (rng) => exoMolaire(rng, true);
+  const genMolB = (rng) => exoMolaire(rng, false);
+
+  /* ---------- 4. conversions N, n, m, V ---------- */
+  const solides = P.SUBSTANCES.filter((s) => !s.gaz); const gaz = P.SUBSTANCES.filter((s) => s.gaz);
+  const NICE_N = [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+  /* Masse molaire fausse typique : indices ignorés (ou molécule diatomique prise pour un atome). */
+  function fausseMM(f) {
+    const diat = Object.keys(DIAT).includes(f);
+    return { val: diat ? ELEMENTS[DIAT[f]].Ar : masseSansIndices(f), code: diat ? 'diatomique_oubliee' : 'MM_mal_calculee' };
+  }
+  const nomF = (s) => `${s.nom} (${F(s.f)})`;
+  function genConvA(rng) {
+    const kind = rng.pick(['m_n', 'n_m', 'n_V', 'V_n']);
+    const s = rng.pick(kind.includes('V') ? gaz : P.SUBSTANCES); const mm = MM(s.f); const n = rng.pick(NICE_N); const fm = fausseMM(s.f);
+    const cor = (liste) => [...liste];
+    if (kind === 'n_m') {
+      const m = n * mm;
+      return exo.nombre({ enonce: `Quelle est la masse de ${n2(n)} mol de ${nomF(s)} ?`, bonne: m, affiche: `${fmtDec(m, 2)} g`, unite: 'g',
+        erreurs: [{ code: fm.code, saisie: n * fm.val }, { code: 'operation_inversee', saisie: n / mm }, { code: 'MM_oubliee', saisie: n }],
+        corrige: cor([detailMM(s.f), `m = n × MM = ${n2(n)} × ${fmtDec(mm, 2)} = ${fmtDec(m, 2)} g.`]), pages: [`${P_CH} p. 21, p. 26`] });
+    }
+    if (kind === 'm_n') {
+      const m = Math.round(n * mm * 100) / 100; const nn = m / mm;
+      return exo.nombre({ enonce: `Combien de mol dans ${fmtDec(m, 2)} g de ${nomF(s)} ?`, bonne: nn, affiche: `${n2(nn)} mol`, unite: 'mol',
+        erreurs: [{ code: fm.code, saisie: m / fm.val }, { code: 'operation_inversee', saisie: m * mm }, { code: 'MM_oubliee', saisie: m }],
+        corrige: [detailMM(s.f), `n = m / MM = ${fmtDec(m, 2)} / ${fmtDec(mm, 2)} = ${n2(nn)} mol.`], pages: [`${P_CH} p. 21, p. 26`] });
+    }
+    if (kind === 'n_V') {
+      const v = n * VM;
+      return exo.nombre({ enonce: `Quel volume occupent ${n2(n)} mol de ${nomF(s)} aux CNTP ?`, bonne: v, affiche: `${fmtDec(v, 2)} L`, unite: 'L',
+        erreurs: [{ code: 'operation_inversee', saisie: n / VM }, { code: 'Vm_confondu', saisie: n * mm }, { code: 'MM_oubliee', saisie: n }],
+        corrige: ['Aux CNTP, 1 mol de gaz occupe 22,4 L.', `V = n × Vm = ${n2(n)} × 22,4 = ${fmtDec(v, 2)} L.`], pages: [`${P_CH} p. 25`] });
+    }
+    const v = Math.round(n * VM * 100) / 100; const nn = v / VM;
+    return exo.nombre({ enonce: `Combien de mol dans ${fmtDec(v, 2)} L de ${nomF(s)} aux CNTP ?`, bonne: nn, affiche: `${n2(nn)} mol`, unite: 'mol',
+      erreurs: [{ code: 'operation_inversee', saisie: v * VM }, { code: 'Vm_confondu', saisie: v / mm }, { code: 'puissance_de_10', saisie: v / (VM * 10) }],
+      corrige: ['Aux CNTP, 1 mol de gaz occupe 22,4 L.', `n = V / Vm = ${fmtDec(v, 2)} / 22,4 = ${n2(nn)} mol.`], pages: [`${P_CH} p. 25`] });
+  }
+  function genConvB(rng) {
+    const kind = rng.pick(['m_N', 'N_m', 'V_N']);
+    const n = rng.pick([0.2, 0.5, 1, 2, 3, 0.25]);
+    if (kind === 'V_N') {
+      const s = rng.pick(gaz); const v = Math.round(n * VM * 100) / 100; const nn = v / VM;
+      return exo.nombre({ enonce: `Combien de molécules dans ${fmtDec(v, 2)} L de ${nomF(s)} aux CNTP ?`, bonne: nn * NA, affiche: fmtSci(nn * NA), unite: 'molécules',
+        erreurs: [{ code: 'NA_oublie', saisie: nn }, { code: 'Vm_confondu', saisie: v * NA }, { code: 'operation_inversee', saisie: v * VM * NA }],
+        corrige: [`n = V / Vm = ${fmtDec(v, 2)} / 22,4 = ${n2(nn)} mol.`, `N = n × NA = ${n2(nn)} × 6 · 10²³ = ${fmtSci(nn * NA)}.`], pages: [`${P_CH} p. 18 et 25`] });
+    }
+    const s = rng.pick(solides.filter((x) => MM(x.f) * n >= 4)); const mm = MM(s.f);
+    if (kind === 'm_N') {
+      const m = Math.round(n * mm * 100) / 100; const nn = m / mm;
+      return exo.nombre({ enonce: `Combien de molécules dans ${fmtDec(m, 2)} g de ${nomF(s)} ?`, bonne: nn * NA, affiche: fmtSci(nn * NA), unite: 'molécules',
+        erreurs: [{ code: 'NA_oublie', saisie: nn }, { code: 'MM_oubliee', saisie: m * NA }, { code: 'operation_inversee', saisie: m * mm * NA }],
+        corrige: [detailMM(s.f), `n = m / MM = ${fmtDec(m, 2)} / ${fmtDec(mm, 2)} = ${n2(nn)} mol.`, `N = n × NA = ${fmtSci(nn * NA)}.`], pages: [`${P_CH} p. 18 et 21`] });
+    }
+    const N = n * NA;
+    return exo.nombre({ enonce: `Quelle est la masse de ${fmtSci(N)} molécules de ${nomF(s)} ?`, bonne: n * mm, affiche: `${fmtDec(n * mm, 2)} g`, unite: 'g',
+      erreurs: [{ code: 'MM_oubliee', saisie: n }, { code: 'NA_oublie', saisie: N * mm }, { code: 'operation_inversee', saisie: n / mm }],
+      corrige: [`n = N / NA = ${fmtSci(N)} / 6 · 10²³ = ${n2(n)} mol.`, detailMM(s.f), `m = n × MM = ${n2(n)} × ${fmtDec(mm, 2)} = ${fmtDec(n * mm, 2)} g.`], pages: [`${P_CH} p. 18 et 21`] });
+  }
+
+  /* ---------- 5. concentrations ---------- */
+  const SOLUTES = P.SUBSTANCES.filter((s) => ['NaCl', 'NaOH', 'C6H12O6', 'CaCl2', 'H2SO4', 'Ca(OH)2'].includes(s.f));
+  function genConcA(rng) {
+    const s = rng.pick(SOLUTES); const mlV = rng.pick([100, 200, 250, 500, 50]); const vL = mlV / 1000;
+    if (rng.bool()) {
+      const n = rng.pick([0.1, 0.2, 0.5, 0.25, 1]); const c = n / vL;
+      return exo.nombre({ enonce: `On dissout ${n2(n)} mol de ${F(s.f)} dans ${mlV} mL de solution. Calcule C.`, bonne: c, affiche: `${n2(c)} mol/L`, unite: 'mol/L', code1000: 'volume_non_converti',
+        erreurs: [{ code: 'volume_non_converti', saisie: n / mlV }, { code: 'formule_non_transformee', saisie: vL / n }, { code: 'operation_inversee', saisie: n * vL }],
+        corrige: [`Volume en litres : ${mlV} mL = ${n2(vL)} L.`, `C = n / V = ${n2(n)} / ${n2(vL)} = ${n2(c)} mol/L.`], pages: [`${P_CH} p. 28`] });
+    }
+    const c = rng.pick([0.1, 0.2, 0.5, 1, 0.25]); const cl = rng.pick([20, 40, 50, 25]); const vl = cl / 100; const n = c * vl;
+    return exo.nombre({ enonce: `Une solution de ${F(s.f)} vaut ${n2(c)} mol/L. Combien de mol dans ${cl} cL ?`, bonne: n, affiche: `${n2(n)} mol`, unite: 'mol', code1000: 'volume_non_converti', tol: 0.01,
+      erreurs: [{ code: 'formule_non_transformee', saisie: c / vl }, { code: 'volume_non_converti', saisie: c * cl }, { code: 'operation_inversee', saisie: vl / c }],
+      corrige: [`Volume en litres : ${cl} cL = ${n2(vl)} L.`, `n = C × V = ${n2(c)} × ${n2(vl)} = ${n2(n)} mol.`], pages: [`${P_CH} p. 28 et 31`] });
+  }
+  function genConcB(rng) {
+    const s = rng.pick(SOLUTES.filter((x) => masseSansIndices(x.f) !== MM(x.f))); const mm = MM(s.f); const fm = fausseMM(s.f);
+    if (rng.bool()) {
+      const c = rng.pick([0.1, 0.2, 0.5, 1, 0.25]); const g = Math.round(c * mm * 100) / 100; const cc = g / mm;
+      return exo.nombre({ enonce: `Une solution de ${F(s.f)} contient ${fmtDec(g, 2)} g/L. Calcule C.`, bonne: cc, affiche: `${n2(cc)} mol/L`, unite: 'mol/L',
+        erreurs: [{ code: 'gamma_C_confondus', saisie: g }, { code: 'formule_non_transformee', saisie: g * mm }, { code: fm.code, saisie: g / fm.val }],
+        corrige: [detailMM(s.f), `C = γ / MM = ${fmtDec(g, 2)} / ${fmtDec(mm, 2)} = ${n2(cc)} mol/L.`], pages: [`${P_CH} p. 29`] });
+    }
+    const c = rng.pick([0.1, 0.2, 0.5, 0.25]); const mlV = rng.pick([100, 250, 500]); const vL = mlV / 1000; const m = c * vL * mm;
+    return exo.nombre({ enonce: `Quelle masse de ${F(s.f)} pour ${mlV} mL de solution à ${n2(c)} mol/L ?`, bonne: m, affiche: `${fmtDec(m, 2)} g`, unite: 'g', code1000: 'volume_non_converti',
+      erreurs: [{ code: 'MM_oubliee', saisie: c * vL }, { code: 'volume_non_converti', saisie: c * mlV * mm }, { code: 'formule_non_transformee', saisie: (c * vL) / mm }, { code: fm.code, saisie: c * vL * fm.val }],
+      corrige: [`n = C × V = ${n2(c)} × ${n2(vL)} = ${n2(c * vL)} mol.`, detailMM(s.f), `m = n × MM = ${n2(c * vL)} × ${fmtDec(mm, 2)} = ${fmtDec(m, 2)} g.`], pages: [`${P_CH} p. 29 et 30`] });
+  }
+
+  /* ---------- 6. problèmes stœchiométriques (3 étapes, saisie après résolution sur papier) ---------- */
+  const REACTIONS = [
+    { R: ['Mg', 'O2'], Pr: ['MgO'], d: 0, t: 2 }, { R: ['Al', 'O2'], Pr: ['Al2O3'], d: 0, t: 2 }, { R: ['H2', 'O2'], Pr: ['H2O'], d: 0, t: 2 },
+    { R: ['Na', 'Cl2'], Pr: ['NaCl'], d: 0, t: 2 }, { R: ['Fe', 'S'], Pr: ['FeS'], d: 0, t: 2 }, { R: ['CaCO3'], Pr: ['CaO', 'CO2'], d: 0, t: 2 },
+  ];
+  const REACTIONS_GAZ = [
+    { R: ['Mg', 'HCl'], Pr: ['MgCl2', 'H2'], d: 0, t: 3 }, { R: ['CaCO3', 'HCl'], Pr: ['CaCl2', 'H2O', 'CO2'], d: 0, t: 4 },
+    { R: ['CaCO3'], Pr: ['CaO', 'CO2'], d: 0, t: 2 }, { R: ['C4H10', 'O2'], Pr: ['CO2', 'H2O'], d: 0, t: 2 }, { R: ['Al', 'HCl'], Pr: ['AlCl3', 'H2'], d: 0, t: 3 },
+  ];
+  function exoStoechio(rng, rx, gazFinal) {
+    const coefs = P.ponderer(rx.R, rx.Pr); const tous = [...rx.R, ...rx.Pr];
+    const fd = tous[rx.d]; const ft = tous[rx.t]; const mmD = MM(fd); const mmT = MM(ft);
+    const cands = [5, 10, 12, 15, 20, 24, 25, 30, 40, 50, 60, 100].filter((m) => m / mmD >= 0.2 && m / mmD <= 5);
+    const m = rng.pick(cands); const n1 = m / mmD;
+    const n1a = Number(n1.toPrecision(3)); const n2v = (n1a * coefs[rx.t]) / coefs[rx.d]; const n2a = Number(n2v.toPrecision(3));
+    const fm = fausseMM(fd); const fmT = fausseMM(ft);
+    const etape1 = exo.nombre({ enonce: `Calcule n(${F(fd)}) en mol.`, bonne: n1, affiche: `${n2(n1)} mol`, unite: 'mol',
+      erreurs: [{ code: fm.code, saisie: m / fm.val }, { code: 'operation_inversee', saisie: m * mmD }, { code: 'MM_oubliee', saisie: m }],
+      corrige: [detailMM(fd), `n = m / MM = ${m} / ${fmtDec(mmD, 2)} = ${n2(n1)} mol.`], pages: [`${P_CH} p. 35 (étape 5)`] });
+    const etape2 = exo.nombre({ enonce: `Avec n(${F(fd)}) = ${n2(n1a)} mol, calcule n(${F(ft)}).`, bonne: n2v, affiche: `${n2(n2v)} mol`, unite: 'mol',
+      erreurs: [{ code: 'rapport_inverse', saisie: (n1a * coefs[rx.d]) / coefs[rx.t] }, { code: 'coefficient_ignore', saisie: n1a }, { code: 'coefficient_non_divise', saisie: n1a * coefs[rx.t] }],
+      corrige: [`Lecture molaire : ${coefs[rx.d]} mol de ${F(fd)} pour ${coefs[rx.t]} mol de ${F(ft)}.`, `n = ${n2(n1a)} × ${coefs[rx.t]} / ${coefs[rx.d]} = ${n2(n2v)} mol.`], pages: [`${P_CH} p. 35 (étape 6)`] });
+    const etape3 = gazFinal
+      ? exo.nombre({ enonce: `Avec n(${F(ft)}) = ${n2(n2a)} mol, calcule le volume aux CNTP.`, bonne: n2a * VM, affiche: `${fmtDec(n2a * VM, 2)} L`, unite: 'L',
+        erreurs: [{ code: 'operation_inversee', saisie: n2a / VM }, { code: 'Vm_confondu', saisie: n2a * mmT }, { code: 'MM_oubliee', saisie: n2a }],
+        corrige: [`V = n × Vm = ${n2(n2a)} × 22,4 = ${fmtDec(n2a * VM, 2)} L.`], pages: [`${P_CH} p. 25 et 35 (étape 7)`] })
+      : exo.nombre({ enonce: `Avec n(${F(ft)}) = ${n2(n2a)} mol, calcule la masse de ${F(ft)}.`, bonne: n2a * mmT, affiche: `${fmtDec(n2a * mmT, 2)} g`, unite: 'g',
+        erreurs: [{ code: fmT.code, saisie: n2a * fmT.val }, { code: 'operation_inversee', saisie: n2a / mmT }, { code: 'MM_oubliee', saisie: n2a }],
+        corrige: [detailMM(ft), `m = n × MM = ${n2(n2a)} × ${fmtDec(mmT, 2)} = ${fmtDec(n2a * mmT, 2)} g.`], pages: [`${P_CH} p. 21 et 35 (étape 7)`] });
+    const demande = gazFinal ? `Quel volume de ${F(ft)} aux CNTP ?` : `Quelle masse de ${F(ft)} obtient-on ?`;
+    return exo.etapes({ enonce: `${F(P.ecrireEquation(rx.R, rx.Pr, coefs))}. On part de ${m} g de ${F(fd)}. ${demande}`,
+      etapes: [etape1, etape2, etape3], pages: [`${P_CH} p. 35 et 36 (méthode en 7 étapes)`], meta: { reactifs: rx.R, produits: rx.Pr, coefs } });
+  }
+  const genStoA = (rng) => exoStoechio(rng, rng.pick(REACTIONS), false);
+  const genStoB = (rng) => exoStoechio(rng, rng.pick(REACTIONS_GAZ), true);
+
+  G.registerModule({
+    id: 'diag-chimie', type: 'diagnostic', discipline: 'chimie', titre: 'Diagnostic chimie', version: 1, statut: 'ok',
+    description: 'Je cherche où ça coince, de la formule au problème complet.',
+    sources: [`${P_CH} p. 2 à 36`],
+    maillons: [
+      { id: 'nomenclature', titre: 'Nom vers formule', generateurs: [{ id: 'nom_formule_a', genere: genNomA }, { id: 'nom_formule_b', genere: genNomB }] },
+      { id: 'ponderation', titre: 'Pondération', generateurs: [{ id: 'pond_a', genere: genPondA }, { id: 'pond_b', genere: genPondB }] },
+      { id: 'lecture_molaire', titre: 'Lecture molaire', generateurs: [{ id: 'molaire_a', genere: genMolA }, { id: 'molaire_b', genere: genMolB }] },
+      { id: 'conversions', titre: 'Conversions N, n, m, V', generateurs: [{ id: 'conv_a', genere: genConvA }, { id: 'conv_b', genere: genConvB }] },
+      { id: 'concentrations', titre: 'Concentrations', generateurs: [{ id: 'conc_a', genere: genConcA }, { id: 'conc_b', genere: genConcB }] },
+      { id: 'stoechiometrie', titre: 'Problèmes stœchiométriques', generateurs: [{ id: 'sto_a', genere: genStoA }, { id: 'sto_b', genere: genStoB }] },
+    ],
+  });
+})(globalThis);
