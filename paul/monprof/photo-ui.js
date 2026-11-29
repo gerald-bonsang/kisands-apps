@@ -1,5 +1,5 @@
 /* Photo d'équation : prendre une photo, encadrer l'équation sur laquelle on bloque, confirmer, la recopier avec le clavier mathématique.
-   La photo reste dans la mémoire du téléphone : elle n'est ni envoyée, ni enregistrée. */
+   La photo entière reste dans la mémoire du téléphone. Seul l'extrait encadré peut partir, vers la lecture (lecture-ui.js), après l'accord de Paul. */
 (function () {
   'use strict';
   const P = globalThis.PPC;
@@ -10,6 +10,7 @@
   const MAX_PHOTO = 1600;
   const MAX_EXTRAIT = 1200;
   const ZOOMS = [1, 1.5, 2, 3];
+  const lectureActive = () => !!(ui.lecture && ui.lecture.disponible());
 
   /* ---------- 1. prendre ou choisir une photo ---------- */
   function ecranChoix(ctx, message) {
@@ -23,7 +24,7 @@
       h('div', { class: 'carte' },
         h('p', {}, 'Pose ta feuille bien à plat, avec de la lumière. Cadre toute la page si tu veux.'),
         h('p', {}, 'Il y a plusieurs équations ? Pas de souci : tu choisiras celle sur laquelle tu bloques.'),
-        h('p', { class: 'doux' }, "Ta photo reste sur ton téléphone. Elle n'est jamais envoyée."),
+        h('p', { class: 'doux' }, lectureActive() ? "Ta photo reste sur ton téléphone. Si tu es d'accord, seule l'équation que tu encadres est envoyée pour être lue, puis effacée." : "Ta photo reste sur ton téléphone. Elle n'est jamais envoyée."),
         alerte, camera, galerie,
         bouton('Prendre une photo', () => camera.click(), 'primaire', 'appareil'), h('div', { style: 'height:10px' }),
         bouton('Choisir dans mes photos', () => galerie.click(), 'plein')));
@@ -96,9 +97,30 @@
       h('div', { class: 'carte' }, h('p', {}, "Voici l'équation que tu as encadrée. C'est celle sur laquelle tu bloques ?"),
         h('img', { src: e.extrait, alt: "Extrait de ta photo : l'équation que tu as encadrée", class: 'photo-extrait' })),
       h('div', { class: 'aideguide' },
-        bouton("Oui, c'est celle-là", () => ecranRecopie(ctx, e, ''), 'primaire'),
+        bouton("Oui, c'est celle-là", () => (lectureActive() ? ecranAccord(ctx, e) : ecranRecopie(ctx, e, '')), 'primaire'),
         bouton("Non, je l'encadre autrement", () => ecranCadrage(ctx, e), 'plein'),
         bouton('Reprendre une photo', () => ecranChoix(ctx), 'plein')));
+  }
+
+  /* ---------- 3 bis. accord avant l'envoi, puis lecture ---------- */
+  function ecranAccord(ctx, e) {
+    montrer(
+      h('div', { class: 'entete' }, h('span', { class: 'doux' }, 'Lire mon équation')),
+      h('h1', {}, 'Je la lis pour toi ?'),
+      h('div', { class: 'carte' },
+        h('p', {}, "Pour lire ton écriture, j'envoie seulement l'équation encadrée à un service d'intelligence artificielle."),
+        h('img', { src: e.extrait, alt: "Ce qui sera envoyé : l'équation que tu as encadrée", class: 'photo-extrait' }),
+        h('p', { class: 'doux' }, 'Rien d\'autre ne part. Elle est effacée après la lecture. Tu confirmes ensuite le résultat.')),
+      h('div', { class: 'aideguide' },
+        bouton("D'accord, lis-la", () => ecranLecture(ctx, e), 'primaire'),
+        bouton('Non, je la tape moi-même', () => ecranRecopie(ctx, e, ''), 'plein'),
+        bouton('Retour', () => ecranConfirmation(ctx, e), 'plein')));
+  }
+  async function ecranLecture(ctx, e) {
+    montrer(h('div', { class: 'entete' }, h('span', { class: 'doux' }, 'Lecture en cours')), h('h1', {}, "Je lis ton équation…"),
+      h('div', { class: 'carte' }, h('img', { src: e.extrait, alt: "L'équation en cours de lecture", class: 'photo-extrait' }), h('p', { class: 'doux', role: 'status' }, 'Ça prend quelques secondes.')));
+    const r = await ui.lecture.lire(e.extrait);
+    if (r.texte) ecranVerification(ctx, e, r.texte, true); else ecranRecopie(ctx, e, '', r.refus);
   }
 
   /* ---------- 4. la recopier avec le clavier, photo toujours visible ---------- */
@@ -113,21 +135,21 @@
     montrer(
       h('div', { class: 'entete' }, h('span', { class: 'doux' }, 'Recopier mon équation'), bouton('Retour', () => ecranConfirmation(ctx, e), 'petit')),
       h('div', { class: 'photo-fixe' }, h('img', { src: e.extrait, alt: "Ton équation sur la photo", class: 'photo-extrait' })),
-      h('p', { class: 'doux' }, "Je ne sais pas encore lire l'écriture à la main. Recopie l'équation avec le clavier : la photo reste au-dessus."),
+      h('p', { class: 'doux' }, lectureActive() ? 'La photo reste au-dessus. Tape ton équation avec le clavier.' : "Je ne sais pas encore lire l'écriture à la main. Recopie l'équation avec le clavier : la photo reste au-dessus."),
       h('div', { class: 'carte' }, h('div', { class: 'unite' }, 'Ton équation'), s.champ, s.vue, s.clavier, s.natif, alerte,
         bouton('Vérifier mon écriture', () => { if (s.champ.value.trim()) verifier(s.champ.value); else { alerte.hidden = false; alerte.textContent = "Tape d'abord l'équation."; } }, 'primaire')));
     s.champ.focus();
   }
 
   /* ---------- 5. dernière confirmation : la photo et ce qui a été lu, côte à côte ---------- */
-  function ecranVerification(ctx, e, texte) {
+  function ecranVerification(ctx, e, texte, lue) {
     const alerte = h('div', { class: 'alerte', role: 'alert', hidden: true });
     montrer(
       h('div', { class: 'entete' }, h('span', { class: 'doux' }, 'Dernière vérification')),
       h('h1', {}, 'Même équation ?'),
       h('div', { class: 'carte' }, h('div', { class: 'unite' }, 'Sur ta photo'), h('img', { src: e.extrait, alt: 'Ton équation sur la photo', class: 'photo-extrait' }),
-        h('div', { class: 'unite', style: 'margin-top:14px' }, "Ce que tu as tapé"), h('p', { class: 'etat' }, P.joli(texte)),
-        h('p', {}, 'Est-ce exactement la même équation ?'), alerte),
+        h('div', { class: 'unite', style: 'margin-top:14px' }, lue ? "Ce que j'ai lu" : "Ce que tu as tapé"), h('p', { class: 'etat' }, P.joli(texte)),
+        h('p', {}, lue ? "Je peux me tromper. C'est exactement la même équation ?" : 'Est-ce exactement la même équation ?'), alerte),
       h('div', { class: 'aideguide' },
         bouton("Oui, guide-moi", () => { const m = ctx.valider(texte); if (m) { alerte.hidden = false; alerte.textContent = m; } }, 'primaire'),
         bouton('Non, je corrige', () => ecranRecopie(ctx, e, texte), 'plein')));
