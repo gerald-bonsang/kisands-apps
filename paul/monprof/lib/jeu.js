@@ -49,8 +49,8 @@
   const rappelValide = (r) => !!r && Array.isArray(r.points) && r.points.length >= 2 && !!r.pages;
   /* Rappel à montrer pour une compétence : celui du maillon (diagnostic) ou du module (cours). */
   function rappelDe(m, competence) {
-    if (m.type === 'diagnostic') { const x = m.maillons.find((k) => k.id === competence); return x ? { titre: x.titre, ...x.rappel } : null; }
-    return m.rappel ? { titre: m.titre, ...m.rappel } : null;
+    if (m.type === 'diagnostic') { const x = m.maillons.find((k) => k.id === competence); return x ? { titre: x.titre, sujet: x.id, ...x.rappel } : null; }
+    return m.rappel ? { titre: m.titre, sujet: m.sujetVideo || m.id, ...m.rappel } : null;
   }
   function validerModule(m) {
     const err = [];

@@ -1,6 +1,6 @@
 {
-  "name": "Carrière sciences",
-  "short_name": "Carrière",
+  "name": "Mon prof, l'application de Paul",
+  "short_name": "Mon prof",
   "description": "Exercices de chimie et de maths, 15 minutes par jour.",
   "lang": "fr-BE",
   "start_url": "./",

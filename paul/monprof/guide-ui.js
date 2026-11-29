@@ -50,19 +50,24 @@
   }
 
   /* ---------- 1. saisie de l'équation ---------- */
+  /* Lance le guide ; renvoie un message si l'équation est refusée (utilisé aussi par la photo). */
+  function lancerTexte(texte) {
+    const plan = P.planifierEquation(texte);
+    if (!plan.ok) return plan.message;
+    ecranPlan(plan);
+    return '';
+  }
   function ecranSaisie(depart) {
     const alerte = h('div', { class: 'alerte', hidden: true, role: 'alert' });
-    const lancer = (texte) => {
-      const plan = P.planifierEquation(texte);
-      if (!plan.ok) { alerte.hidden = false; alerte.textContent = plan.message; return; }
-      ecranPlan(plan);
-    };
+    const lancer = (texte) => { const m = lancerTexte(texte); if (m) { alerte.hidden = false; alerte.textContent = m; } };
     const s = saisie('equation', lancer);
     if (depart) { s.champ.value = depart; s.champ.dispatchEvent(new Event('input')); }
     montrer(
       h('div', { class: 'entete' }, h('span', { class: 'doux' }, 'Guide équation'), bouton('Retour', ui.accueil, 'petit')),
       h('h1', {}, 'Je coince sur une équation'),
       h('p', {}, 'Tape ton équation de maths. Je te guide pas à pas, avec rappels et conseils.'),
+      ui.photo ? h('div', { class: 'carte' }, h('h2', {}, 'Elle est sur ta feuille ?'), h('p', { class: 'doux' }, 'Prends-la en photo, puis choisis celle sur laquelle tu bloques.'),
+        bouton('Prendre une photo de mon équation', () => ui.photo.demarrer({ retour: () => ecranSaisie(), valider: lancerTexte }), 'plein', 'appareil')) : null,
       h('div', { class: 'carte' },
         h('div', { class: 'unite' }, 'Ton équation'), s.champ, s.vue, s.clavier, s.natif,
         alerte, h('div', { class: 'exemples' }, h('span', { class: 'doux' }, 'Pas d\'idée ? Essaie un exemple :'),
@@ -114,7 +119,7 @@
         setTimeout(() => sa.champ.focus(), 0);
       }
       if (s.saisie.type !== 'info') {
-        aide.append(bouton('Montre-moi et explique-moi', montreMoi, 'plein'), bouton("Je n'ai pas trouvé, passe à la suite", () => terminer('passe'), 'plein'));
+        aide.append(ui.boutonVideo ? ui.boutonVideo(s.id) : null, bouton('Montre-moi et explique-moi', montreMoi, 'plein'), bouton("Je n'ai pas trouvé, passe à la suite", () => terminer('passe'), 'plein'));
       }
       montrer(
         h('div', { class: 'entete' }, h('span', { class: 'doux' }, `Étape ${i + 1} sur ${n} : ${s.titre}`), bouton('Quitter', () => reject(ABANDON), 'petit')),
@@ -155,5 +160,6 @@
       bouton('Une autre équation', () => ecranSaisie(), 'primaire'), h('div', { style: 'height:10px' }), bouton("Retour à l'accueil", ui.accueil, 'plein'));
   }
 
+  ui.saisie = saisie;
   ui.guide = () => ecranSaisie();
 })();

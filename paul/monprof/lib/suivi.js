@@ -100,6 +100,15 @@
     return e;
   }
 
+  /* Vidéos ouvertes : un compteur par sujet, pour savoir ce qui a demandé un coup de pouce. */
+  function enregistrerVideo(etat, sujet, date) {
+    const e = copie(etat);
+    const videos = { ...((e.flags && e.flags.videos) || {}) };
+    videos[sujet] = (videos[sujet] || 0) + 1;
+    e.flags = { ...e.flags, videos, derniereVideo: date };
+    return e;
+  }
+
   function enregistrerSeance(etat, s) {
     const e = copie(etat);
     e.seances.push(s);
@@ -132,6 +141,7 @@
       date, xp: etat.xp, division: division(etat.xp), serie: serieJours(etat, date), joursActifs: new Set(sem.map((s) => s.d)).size,
       seances7: sem.length, terminees7: sem.filter((s) => s.fin).length, formats, competences, erreurs,
       diagnostics: etat.diag, revisionsEnAttente: etat.revision.length, trophees: Object.keys(etat.trophees).length,
+      videos: (etat.flags && etat.flags.videos) || {},
       guide: { equations: (etat.guide || []).length, ok: (etat.guide || []).reduce((a, g) => a + g.ok, 0), montre: (etat.guide || []).reduce((a, g) => a + g.mt, 0), passe: (etat.guide || []).reduce((a, g) => a + g.ps, 0), dernieres: (etat.guide || []).slice(-5) },
     };
   }
@@ -150,6 +160,8 @@
     L.push(`Compétences, les plus faibles d'abord (réussies/essais, premier essai) : ${b.competences.slice(0, MAX_COMP).map((c) => `${c.id} ${c.ok}/${c.t}`).join(' ; ') || 'aucune donnée'}${plus}`);
     L.push(`Erreurs fréquentes : ${b.erreurs.map((x) => `${x.code} x${x.n}`).join(' ; ') || 'aucune donnée'}`);
     L.push(`Révisions en attente : ${b.revisionsEnAttente}`);
+    const vid = Object.entries(b.videos).sort((x, y) => y[1] - x[1]);
+    if (vid.length) L.push(`Vidéos ouvertes (coups de pouce) : ${vid.map(([s, n]) => `${s} ${n}`).join(' ; ')}`);
     if (b.guide.equations) L.push(`Guide d'équations : ${b.guide.equations} équations. Étapes réussies seul ${b.guide.ok}, montrées ${b.guide.montre}, passées ${b.guide.passe}. Dernières : ${b.guide.dernieres.map((g) => `${g.eq} [${g.ok}/${g.mt}/${g.ps}]`).join(' ; ')}`);
     return L.join('\n');
   }
@@ -190,5 +202,5 @@
   }
 
   Object.assign(P, { SCHEMA, CLE, REVISIONS, TROPHEES, DIVISIONS, MARQUE, LIMITE_EXPORT, aujourdhui, ajouterJours, ecartJours, etatVide, migrer, division, prochainSeuil,
-    enregistrerReponse, revisionsDues, resultatRevision, echeance, enregistrerDiagnostic, enregistrerGuide, enregistrerSeance, ajouterXP, serieJours, evaluerTrophees, bilan, texteLisible, exporter, importer });
+    enregistrerReponse, revisionsDues, resultatRevision, echeance, enregistrerDiagnostic, enregistrerGuide, enregistrerVideo, enregistrerSeance, ajouterXP, serieJours, evaluerTrophees, bilan, texteLisible, exporter, importer });
 })(globalThis);

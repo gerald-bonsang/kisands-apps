@@ -30,8 +30,9 @@ p{margin:0 0 12px} a{color:inherit}
 .brand{display:inline-flex;align-items:center;gap:12px}
 .logo{font:600 1.2rem/1 var(--font-sans);letter-spacing:-.02em;display:inline-flex;align-items:center}
 .logo .amp{display:inline-grid;place-items:center;width:1.25em;height:1.25em;margin:0 .08em;border-radius:6px;background:var(--rose);color:var(--rose-ink);font-size:.9em}
-.baseline{font:500 .6rem/1.35 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-mute);padding-left:12px;border-left:1px solid var(--line);text-align:right;white-space:nowrap}
-@media (max-width:440px){.baseline{display:none}}
+.appnom{display:flex;flex-direction:column;gap:4px;padding-left:12px;border-left:1px solid var(--line)}
+.appnom-titre{font:600 1.02rem/1 var(--font-sans);letter-spacing:-.02em}
+.pour{align-self:flex-start;font:500 .6rem/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;background:var(--rose);color:var(--rose-ink);padding:3px 8px;border-radius:999px}
 .theme{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 
 /* boutons : pilule, rose pour l'action principale */
@@ -88,4 +89,35 @@ svg.ico{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor
 .aideguide{display:grid;gap:8px;margin-top:14px}
 .exemples{margin:12px 0}
 .plan{padding-left:22px;margin:8px 0 14px} .plan li{margin:0 0 4px}
+/* accueil : niveau, séance du jour mise en avant, tuiles d'action */
+.niveau .xp{font-size:1rem;color:var(--ink-soft)} .niveau .xp strong{font-size:1.6rem;color:var(--ink);letter-spacing:-.02em}
+.niveau-nom{display:block;font-size:1.5rem;font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.hero{background:var(--surface);border-color:var(--line)} .hero h2{font-size:1.5rem;margin:6px 0 8px}
+.tuiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 16px}
+.tuile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px;min-height:112px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;touch-action:manipulation;transition:border-color .15s}
+.tuile:hover,.tuile:focus-visible{border-color:var(--ink-mute)} .tuile:active{background:var(--surface)}
+.tuile.large{grid-column:1 / -1;min-height:0}
+.tuile-ico{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--rose);color:var(--rose-ink)}
+.tuile-ico svg.ico{width:22px;height:22px}
+.tuile-titre{font-weight:500;font-size:1.05rem;letter-spacing:-.01em;line-height:1.25}
+.tuile-texte{font-size:.9rem;color:var(--ink-mute);line-height:1.4}
+/* photo de l'équation */
+.cache{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.photo-zone{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin:0 0 10px;-webkit-overflow-scrolling:touch}
+.photo-zone.encadrer{touch-action:none;cursor:crosshair;overflow:hidden}
+.photo-canvas{display:block;max-width:none;height:auto}
+.photo-outils{margin:0 0 12px}
+.photo-extrait{display:block;width:100%;max-height:40vh;object-fit:contain;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg)}
+.photo-fixe{position:sticky;top:76px;z-index:5;background:var(--bg);padding:6px 0 8px}
+.photo-fixe .photo-extrait{max-height:22vh}
+.options{display:grid;gap:8px;margin:6px 0} .option{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius)}
+.option input{width:20px;height:20px;accent-color:var(--ink)}
+input[type=time]{max-width:12rem}
+/* vidéo : fenêtre au-dessus de l'écran en cours */
+.video-fond{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.video-fenetre{width:100%;max-width:720px;max-height:92vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px}
+@media (min-width:700px){.video-fond{align-items:center;padding:24px}.video-fenetre{border-radius:var(--radius)}}
+.video-zone{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--radius);overflow:hidden}
+.video-zone iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video-infos p{margin:4px 0 6px} .lien-video{font-size:.95rem}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

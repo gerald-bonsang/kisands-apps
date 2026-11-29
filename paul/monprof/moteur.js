@@ -25,6 +25,7 @@
   const ICONES = {
     balle: '<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>', ok: '<path d="M5 13l4 4 10-10"/>', ko: '<path d="M6 6l12 12M18 6L6 18"/>',
     coupe: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/>', bilan: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+    lecture: '<path d="M8 5v14l11-7z"/>', equation: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>', appareil: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', cloche: '<path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
   };
   function icone(nom) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICONES[nom]; return s; }
   const bouton = (texte, onclick, cls = '', ico) => h('button', { type: 'button', class: `btn ${cls}`, onclick }, ico ? icone(ico) : null, texte);
@@ -97,15 +98,17 @@
         if (ok && !note) setTimeout(() => resolve(res), 900); else zone.append(bouton('Suivant', () => resolve(res), 'primaire'));
         return res;
       }
+      /* Après une erreur : une vidéo courte peut aider, si le sujet en a une. */
+      const coupDePouce = () => (P.ui && P.ui.boutonVideo && opts.sujet ? h('div', { class: 'aideguide' }, h('span', { class: 'doux' }, 'Besoin d\'un coup de pouce ?'), P.ui.boutonVideo(opts.sujet, 'petit')) : null);
       function valider(rep) {
         if (fini) return;
         essais += 1; const r = exo.verifie(rep); if (!premier) premier = r;
         if (r.ok) { voir('ok', icone('ok'), ' Bien joué. ', r.note || ''); return terminer(true); }
         if (opts.unEssai || essais >= 2) {
-          voir('ko', icone('ko'), ` Réponse attendue : ${exo.reponseAffichee}`, opts.mode === 'diagnostic' ? h('p', { class: 'doux' }, 'Noté. On regardera ça ensemble.') : liste(exo.corrige));
+          voir('ko', icone('ko'), ` Réponse attendue : ${exo.reponseAffichee}`, opts.mode === 'diagnostic' ? h('p', { class: 'doux' }, 'Noté. On regardera ça ensemble.') : liste(exo.corrige), coupDePouce());
           return terminer(false);
         }
-        voir('ko', icone('ko'), ' Pas encore. ', exo.indice(r.code), h('p', { class: 'doux' }, 'Essaie encore.'));
+        voir('ko', icone('ko'), ' Pas encore. ', exo.indice(r.code), h('p', { class: 'doux' }, 'Essaie encore.'), coupDePouce());
       }
       const saisie = exo.saisie.type === 'choix' ? zoneChoix(exo, valider) : exo.saisie.type === 'coefficients' ? zoneCoefficients(exo, valider) : zoneTexte(exo, valider);
       zone.append(saisie.noeud);
@@ -156,6 +159,7 @@
     return new Promise((resolve, reject) => {
       montrer(h('div', { class: 'carte rappel' }, h('h2', {}, `Rappel : ${r.titre}`), h('p', { class: 'doux' }, 'Les principes à garder en tête pour la suite.'),
         h('ul', {}, r.points.map((p) => h('li', {}, p))), h('p', { class: 'doux' }, `Dans ton cours : ${r.pages}.`),
+        P.ui && P.ui.boutonVideo ? P.ui.boutonVideo(r.sujet) : null, h('div', { style: 'height:10px' }),
         bouton('Compris, je me lance', () => resolve(), 'primaire')), bouton('Quitter', () => reject(ABANDON), 'petit'));
     });
   }
@@ -163,7 +167,7 @@
     const mod = registre[item.m]; const g = P.generateurs(mod).find((x) => x.id === item.g); if (!g) return;
     const cle = `${item.m}/${g.competence || item.g}`;
     if (s.dernierRappel !== cle) { await ecranRappel(P.rappelDe(mod, g.competence)); s.dernierRappel = cle; }
-    const r = await poser(g.genere(P.rng(graine())), { mode: 'revision', titre: 'Révision', progression: `${k} sur ${total}`, pourcent: (100 * (k - 1)) / total });
+    const r = await poser(g.genere(P.rng(graine())), { mode: 'revision', sujet: g.competence || item.g, titre: 'Révision', progression: `${k} sur ${total}`, pourcent: (100 * (k - 1)) / total });
     noter(item.m, item.g, g.competence || item.g, r, s, true);
     maj((e) => P.resultatRevision(e, { m: item.m, g: item.g, c: item.c, ok: r.ok, date: P.aujourdhui() }));
   }
@@ -178,7 +182,7 @@
     while ((n = P.maillonSuivant(mod.maillons, resultats))) {
       if (n.index === 0) await ecranRappel(P.rappelDe(mod, n.maillon.id));
       const g = n.maillon.generateurs[n.index]; k += 1;
-      const r = await poser(g.genere(P.rng(graine())), { mode: 'diagnostic', unEssai: true, titre: n.maillon.titre, progression: `Question ${k}`, pourcent: (100 * ordre.indexOf(n.maillon.id)) / ordre.length });
+      const r = await poser(g.genere(P.rng(graine())), { mode: 'diagnostic', sujet: n.maillon.id, unEssai: true, titre: n.maillon.titre, progression: `Question ${k}`, pourcent: (100 * ordre.indexOf(n.maillon.id)) / ordre.length });
       noter(mod.id, g.id, n.maillon.id, r, s, false);
       const cur = resultats[n.maillon.id] || { ok: 0, t: 0, codes: [] };
       resultats[n.maillon.id] = { ok: cur.ok + (r.ok1 ? 1 : 0), t: cur.t + 1, codes: r.code1 ? [...cur.codes, r.code1] : cur.codes };
@@ -202,7 +206,7 @@
     const fin = f.duree ? Date.now() + f.duree * 1000 : null; const nb = f.questions || Infinity; const rng = P.rng(graine());
     for (let i = 0; i < nb && (!fin || Date.now() < fin); i++) {
       const g = rng.pick(gens);
-      const opts = { mode: formatId, titre: f.nom, unEssai: formatId !== 'serie', limite: f.limite, fin, progression: f.questions ? `${i + 1} sur ${f.questions}` : '', pourcent: f.questions ? (100 * i) / f.questions : null };
+      const opts = { mode: formatId, sujet: g.competence || g.id, titre: f.nom, unEssai: formatId !== 'serie', limite: f.limite, fin, progression: f.questions ? `${i + 1} sur ${f.questions}` : '', pourcent: f.questions ? (100 * i) / f.questions : null };
       const r = await poser(g.genere(P.rng(graine())), opts);
       noter(mod.id, g.id, g.competence || g.id, r, s, true);
       if (r.similaire) { const r2 = await poser(g.genere(P.rng(graine())), { ...opts, titre: `${f.nom} · un autre comme ça` }); noter(mod.id, g.id, g.competence || g.id, r2, s, true); }
@@ -235,6 +239,8 @@
   }
 
   /* ---------- accueil ---------- */
+  const tuile = (ico, titre, texte, action, large) => h('button', { type: 'button', class: `tuile${large ? ' large' : ''}`, onclick: action },
+    h('span', { class: 'tuile-ico' }, icone(ico)), h('span', { class: 'tuile-titre' }, titre), texte ? h('span', { class: 'tuile-texte' }, texte) : null);
   function accueil() {
     const date = P.aujourdhui(); const plan = P.planifierSeance(etat, date, registre); const seuil = P.prochainSeuil(etat.xp);
     const resume = plan.nouveaute ? `${plan.revision.length} révision(s), puis ${P.FORMATS[plan.nouveaute.format].nom.toLowerCase()} : ${registre[plan.nouveaute.module].titre}.` : plan.revision.length ? `${plan.revision.length} révision(s) à faire.` : 'Rien de prévu aujourd\'hui.';
@@ -242,20 +248,24 @@
       const m = registre[id]; const fait = etat.diag[m.discipline];
       return h('div', { class: 'ligne espace' }, h('span', {}, m.titre, fait ? h('span', { class: 'puce solide' }, 'Fait') : null), bouton(fait ? 'Refaire' : 'Lancer', () => lancerSeance(id), 'petit'));
     });
+    const serie = P.serieJours(etat, date); const nbTrophees = Object.keys(etat.trophees).length;
     montrer(
       P.ui && P.ui.banniereMaj ? P.ui.banniereMaj() : null,
       avertissement ? h('div', { class: 'alerte' }, avertissement) : null, !stockageOk ? h('div', { class: 'alerte' }, 'La sauvegarde ne marche pas. Ouvre l\'application depuis l\'icône de l\'écran d\'accueil.') : null,
       erreursChargement.length ? h('div', { class: 'alerte' }, erreursChargement.join(' ; ')) : null,
-      h('h1', {}, icone('balle'), ' Ta carrière'),
-      h('div', { class: 'carte' }, h('div', { class: 'ligne espace' }, h('strong', {}, P.division(etat.xp)), h('span', {}, `${etat.xp} XP`)),
+      h('h1', {}, 'Mon parcours'),
+      h('div', { class: 'carte niveau' },
+        h('div', { class: 'ligne espace' }, h('div', {}, h('div', { class: 'label' }, 'Niveau'), h('strong', { class: 'niveau-nom' }, P.division(etat.xp))), h('div', { class: 'xp' }, h('strong', {}, String(etat.xp)), ' XP')),
         seuil ? h('div', { class: 'barre', role: 'progressbar', 'aria-valuenow': etat.xp, 'aria-valuemax': seuil }, h('i', { style: `width:${Math.min(100, (100 * etat.xp) / seuil)}%` })) : null,
-        h('p', { class: 'doux' }, `Série : ${P.serieJours(etat, date)} jour(s). Trophées : ${Object.keys(etat.trophees).length}.`)),
-      h('div', { class: 'carte' }, h('h2', {}, 'Séance du jour'), h('p', {}, resume), bouton('Jouer', () => lancerSeance(), 'primaire')),
-      h('div', { class: 'carte' }, h('h2', {}, 'Je coince sur une équation'), h('p', { class: 'doux' }, 'Tape ton équation de maths. Je te guide pas à pas.'),
-        bouton('Je coince sur une équation en maths', () => { if (P.ui && P.ui.guide) P.ui.guide(); }, 'plein')),
-      h('div', { class: 'carte' }, h('h2', {}, 'Détection de talents'), ...diags),
-      P.ui && P.ui.carteMaj ? P.ui.carteMaj() : null,
-      bouton('Bilan parent', bilanParent, 'plein', 'bilan'));
+        h('p', { class: 'doux' }, seuil ? `Prochain palier à ${seuil} XP.` : 'Niveau maximum atteint.'),
+        h('div', {}, h('span', { class: 'puce' }, `Série : ${serie} jour${serie > 1 ? 's' : ''}`), h('span', { class: 'puce' }, `Trophées : ${nbTrophees}`))),
+      h('div', { class: 'carte hero' }, h('div', { class: 'label' }, "Aujourd'hui · 15 minutes"), h('h2', {}, 'Séance du jour'), h('p', {}, resume), bouton('Jouer', () => lancerSeance(), 'primaire')),
+      h('div', { class: 'tuiles' },
+        tuile('equation', 'Je coince sur une équation en maths', 'Tape-la ou prends-la en photo. Je te guide pas à pas.', () => { if (P.ui.guide) P.ui.guide(); }, true),
+        tuile('cloche', 'Rappel quotidien', 'Une notification chaque jour.', () => { if (P.ui.rappel) P.ui.rappel(); }),
+        tuile('bilan', 'Bilan parent', 'Résultats et export.', bilanParent)),
+      h('div', { class: 'carte' }, h('h2', {}, 'Détection de talents'), h('p', { class: 'doux' }, 'Je cherche où ça coince.'), ...diags),
+      P.ui && P.ui.carteMaj ? P.ui.carteMaj() : null);
     surAccueil = true;
   }
 
