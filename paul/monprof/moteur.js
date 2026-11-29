@@ -296,5 +296,14 @@
     globalThis.PPC_REGISTRE = registre;
     sauver(etat); accueil();
   }
+  /* Bascule clair / sombre, comme sur le site : le choix est gardé sur cet appareil. */
+  const boutonTheme = document.getElementById('theme');
+  if (boutonTheme) boutonTheme.addEventListener('click', () => {
+    const racineHtml = document.documentElement;
+    const actuel = racineHtml.dataset.theme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const suivant = actuel === 'dark' ? 'light' : 'dark';
+    racineHtml.dataset.theme = suivant;
+    try { localStorage.setItem('ppc_theme', suivant); } catch (e) { /* préférence non gardée */ }
+  });
   demarrer();
 })();
