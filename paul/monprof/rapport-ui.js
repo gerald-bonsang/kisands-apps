@@ -10,7 +10,7 @@
   function envoyer(entree) {
     const url = adresse();
     if (!url) return;
-    const message = P.rapportOutils.fabriquer({ ...entree, resume: ui.resume ? ui.resume() : [] });
+    const message = P.rapportOutils.fabriquer({ ...entree, resume: ui.resume ? ui.resume() : [], bilan: ui.bilanDetail ? ui.bilanDetail() : null });
     if (!message) return;
     try {
       fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message), keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })

@@ -12,6 +12,23 @@
     const t = String(texte == null ? '' : texte).replace(/[\r\n]+/g, ' ').trim();
     return t.length > max ? `${t.slice(0, max - 1)}…` : t;
   };
+  const PROFONDEUR_MAX = 4;
+  const ELEMENTS_MAX = 60;
+  const TEXTE_MAX = 140;
+  const nom = (x) => x.nom || x.comp;
+  const erreur = (code) => (code ? (P.libelle ? P.libelle(code) : code) : null);
+
+  /* Copie bornée d'un arbre de données : textes coupés, tableaux limités, nombres finis, rien d'autre. */
+  function borner(v, profondeur = 0) {
+    if (typeof v === 'string') return coupe(v, TEXTE_MAX);
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (typeof v === 'boolean' || v === null) return v;
+    if (profondeur >= PROFONDEUR_MAX) return null;
+    if (Array.isArray(v)) return v.slice(0, ELEMENTS_MAX).map((x) => borner(x, profondeur + 1));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).slice(0, ELEMENTS_MAX).map(([k, x]) => [coupe(k, 40), borner(x, profondeur + 1)]));
+    return null;
+  }
+
   const pct = (a, b) => (b ? `${Math.round((100 * a) / b)} %` : 'Je ne sais pas');
   const duree = (s) => `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 
@@ -25,8 +42,21 @@
     return [`Par sujet (premier essai) : ${total}`, 'Détail :', ...lignes];
   }
 
+  /* Résultats par sujet, dans l'ordre où Paul les a rencontrés. */
+  function sujetsDe(journal) {
+    const ordre = []; const tot = {};
+    for (const x of journal) { const n = nom(x); if (!tot[n]) { tot[n] = { nom: n, ok: 0, t: 0 }; ordre.push(n); } tot[n].t += 1; if (x.ok) tot[n].ok += 1; }
+    return ordre.map((n) => tot[n]);
+  }
+
   function seance({ nature, libelle, q, ok, xp, serieMax, duree: dureeS, fin, journal }) {
     return {
+      detail: {
+        type: nature === 'diagnostic' ? 'diagnostic' : 'seance', activite: libelle, fin: !!fin,
+        stats: { q, ok, xp, serieMax, dureeS },
+        sujets: sujetsDe(journal || []),
+        exercices: (journal || []).map((x, i) => ({ n: i + 1, sujet: nom(x), ok: !!x.ok, erreur: x.ok ? null : erreur(x.code) })),
+      },
       nature: nature === 'diagnostic' ? 'diagnostic' : 'seance',
       titre: `${libelle} : ${ok}/${q} au premier essai`,
       lignes: [
@@ -42,6 +72,10 @@
   function guide({ plan, rec, journal }) {
     const lignes = (journal || []).filter((j) => j.statut !== 'info').map((j, i) => `${i + 1}. ${j.titre} : ${STATUTS[j.statut] || j.statut}${j.codes && j.codes.length ? ` (erreurs : ${j.codes.join(', ')})` : ''}`);
     return {
+      detail: {
+        type: 'guide', eq: plan.eq, typeEq: plan.type, fin: !!rec.fin, stats: { n: rec.n, ok: rec.ok, mt: rec.mt, ps: rec.ps },
+        etapes: (journal || []).filter((j) => j.statut !== 'info').map((j, i) => ({ n: i + 1, titre: j.titre, statut: j.statut, erreurs: (j.codes || []).map(erreur) })),
+      },
       nature: 'guide',
       titre: `Guide d'équation : ${plan.type}`,
       lignes: [
@@ -60,8 +94,9 @@
     const lignes = (entree.lignes || []).slice(0, LIGNES_MAX).map((l) => coupe(l, CARACTERES_MAX)).filter(Boolean);
     const resume = (entree.resume || []).slice(0, LIGNES_MAX).map((l) => coupe(l, CARACTERES_MAX)).filter(Boolean);
     const titre = coupe(entree.titre, TITRE_MAX);
-    return titre && lignes.length ? { nature: entree.nature, titre, lignes, resume } : null;
+    if (!titre || !lignes.length) return null;
+    return { nature: entree.nature, titre, lignes, resume, detail: entree.detail ? borner(entree.detail) : null, bilan: entree.bilan ? borner(entree.bilan) : null };
   }
 
-  P.rapportOutils = { seance, guide, fabriquer, detailExercices, LIGNES_MAX, CARACTERES_MAX };
+  P.rapportOutils = { seance, guide, fabriquer, detailExercices, borner, LIGNES_MAX, CARACTERES_MAX };
 })(globalThis);

@@ -146,7 +146,7 @@
 
   /* ---------- enregistrement et séance ---------- */
   function noter(mod, genId, comp, r, s, avecXP) {
-    s.q += 1; if (s.journal) s.journal.push({ comp, ok: !!r.ok1, code: r.code1 });
+    s.q += 1; if (s.journal) s.journal.push({ comp, nom: nomSujet(comp), ok: !!r.ok1, code: r.code1 });
     if (r.ok1) { s.ok += 1; s.serie += 1; s.serieMax = Math.max(s.serieMax, s.serie); } else s.serie = 0;
     const gain = avecXP && r.ok ? P.xpReponse(r.essais) : 0; s.xp += gain;
     maj((e) => P.ajouterXP(P.enregistrerReponse(e, { mod, gen: genId, comp, ok: r.ok1, code: r.code1, date: P.aujourdhui() }), gain));
@@ -216,6 +216,22 @@
       noter(mod.id, g.id, g.competence || g.id, r, s, true);
       if (r.similaire) { const r2 = await poser(g.genere(P.rng(graine())), { ...opts, titre: `${f.nom} · un autre comme ça` }); noter(mod.id, g.id, g.competence || g.id, r2, s, true); }
     }
+  }
+  /* Nom lisible d'un sujet : le titre du point de diagnostic qui porte cet identifiant. */
+  const nomSujet = (id) => {
+    for (const m of Object.values(registre)) { const x = (m.maillons || []).find((y) => y.id === id); if (x) return x.titre; }
+    return String(id).replace(/_/g, ' ');
+  };
+  /* Résumé structuré pour le courriel : niveau, régularité, points faibles, erreurs fréquentes, diagnostics. */
+  function bilanDetail() {
+    const b = P.bilan(etat, P.aujourdhui());
+    return {
+      xp: b.xp, division: b.division, serie: b.serie, joursActifs: b.joursActifs, seances7: b.seances7, terminees7: b.terminees7,
+      faibles: b.competences.filter((c) => c.t > 0 && c.ok < c.t).slice(0, 5).map((c) => ({ nom: nomSujet(c.id), ok: c.ok, t: c.t })),
+      erreurs: b.erreurs.map((x) => ({ libelle: x.libelle, n: x.n })),
+      diagnostics: Object.entries(b.diagnostics).map(([p, d]) => ({ nom: p, date: d.date, premier: d.premier ? nomSujet(d.premier) : null })),
+      videos: Object.values(b.videos).reduce((a, n) => a + n, 0),
+    };
   }
   /* Message au parent : une séance ou un diagnostic, détail des exercices et résumé. Jamais bloquant. */
   function rapporterSeance(s, fin) {
@@ -336,7 +352,7 @@
     sauver(etat); accueil();
   }
   /* Outils partagés avec les écrans complémentaires (guide d'équations). */
-  P.ui = { h, bouton, icone, montrer, accueil, maj, surAccueil: () => surAccueil, resume: () => P.texteLisible(etat, P.aujourdhui()).split('\n') };
+  P.ui = { h, bouton, icone, montrer, accueil, maj, surAccueil: () => surAccueil, resume: () => P.texteLisible(etat, P.aujourdhui()).split('\n'), bilanDetail };
 
   /* Bascule clair / sombre, comme sur le site : le choix est gardé sur cet appareil. */
   const boutonTheme = document.getElementById('theme');
