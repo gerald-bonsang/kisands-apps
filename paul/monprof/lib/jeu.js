@@ -10,6 +10,8 @@
   };
   const ROTATION = ['serie', 'tirs', 'chrono'];
   const ORDRE_DIAGNOSTICS = ['diag-chimie', 'diag-outils', 'diag-maths'];
+  /* Les trois premiers dans l'ordre pédagogique, puis tout nouveau diagnostic dans l'ordre du catalogue : une nouvelle matière apparaît sans toucher au moteur. */
+  const ordreDiagnostics = (registre) => [...ORDRE_DIAGNOSTICS.filter((id) => registre[id]), ...Object.keys(registre).filter((id) => registre[id].type === 'diagnostic' && !ORDRE_DIAGNOSTICS.includes(id))];
   const QUESTIONS_PAR_MAILLON = 2;
   const MAX_REVISIONS = 5;
 
@@ -38,7 +40,7 @@
   function planifierSeance(etat, date, registre) {
     const revision = P.revisionsDues(etat, date, MAX_REVISIONS).filter((x) => registre[x.m]);
     const diagFait = (id) => !!etat.diag[registre[id].parcours || registre[id].discipline];
-    const diag = ORDRE_DIAGNOSTICS.find((id) => registre[id] && !diagFait(id));
+    const diag = ordreDiagnostics(registre).find((id) => !diagFait(id));
     if (diag) return { revision, nouveaute: { type: 'diagnostic', module: diag, format: 'diagnostic' } };
     const suivant = Object.values(registre).find((m) => m.type !== 'diagnostic' && !(etat.modules[m.id] && etat.modules[m.id].termine));
     if (suivant) return { revision, nouveaute: { type: 'module', module: suivant.id, format: formatDuJour(etat) } };
@@ -74,5 +76,5 @@
     return m.generateurs;
   }
 
-  Object.assign(P, { FORMATS, ROTATION, ORDRE_DIAGNOSTICS, QUESTIONS_PAR_MAILLON, nbQuestions, rappelValide, rappelDe, formatDuJour, xpReponse, xpFinSeance, maillonSuivant, planifierSeance, validerModule, generateurs });
+  Object.assign(P, { FORMATS, ROTATION, ORDRE_DIAGNOSTICS, ordreDiagnostics, QUESTIONS_PAR_MAILLON, nbQuestions, rappelValide, rappelDe, formatDuJour, xpReponse, xpFinSeance, maillonSuivant, planifierSeance, validerModule, generateurs });
 })(globalThis);

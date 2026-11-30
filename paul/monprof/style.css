@@ -121,4 +121,12 @@ input[type=time]{max-width:12rem}
 .video-zone{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--radius);overflow:hidden}
 .video-zone iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .video-infos p{margin:4px 0 6px} .lien-video{font-size:.95rem}
+/* diagnostics : contenu détaillé */
+.diag{padding:12px 0;border-top:1px solid var(--line)} .diag:first-of-type{border-top:0}
+.diag p{margin:6px 0} .diag details{margin-top:6px}
+.diag summary,.carte summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.diag summary::before{content:'';width:.45em;height:.45em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:.8em;flex:none}
+.diag details[open] summary::before{transform:rotate(45deg)}
+.diag summary::-webkit-details-marker{display:none}
+.contenu{margin:8px 0 0;padding-left:1.3em;display:grid;gap:10px} .contenu p{margin:2px 0 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

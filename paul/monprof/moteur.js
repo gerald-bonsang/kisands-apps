@@ -146,7 +146,7 @@
 
   /* ---------- enregistrement et séance ---------- */
   function noter(mod, genId, comp, r, s, avecXP) {
-    s.q += 1;
+    s.q += 1; if (s.journal) s.journal.push({ comp, ok: !!r.ok1, code: r.code1 });
     if (r.ok1) { s.ok += 1; s.serie += 1; s.serieMax = Math.max(s.serieMax, s.serie); } else s.serie = 0;
     const gain = avecXP && r.ok ? P.xpReponse(r.essais) : 0; s.xp += gain;
     maj((e) => P.ajouterXP(P.enregistrerReponse(e, { mod, gen: genId, comp, ok: r.ok1, code: r.code1, date: P.aujourdhui() }), gain));
@@ -176,8 +176,13 @@
       montrer(h('div', { class: 'carte' }, h('h2', {}, titre), lignes.map((l) => h('p', {}, l)), bouton(libelle, () => resolve(), 'primaire')), bouton('Retour', () => reject(ABANDON), 'petit'));
     });
   }
+  const totalQuestions = (mod) => mod.maillons.reduce((t, x) => t + P.nbQuestions(x), 0);
+  /* Ce qu'un diagnostic teste : chaque point, son nombre de questions et l'idée de base qu'on y vérifie. */
+  const contenuDiagnostic = (mod) => h('ol', { class: 'contenu' }, mod.maillons.map((x) => h('li', {}, h('strong', {}, x.titre), h('span', { class: 'doux' }, ` (${P.nbQuestions(x)} question${P.nbQuestions(x) > 1 ? 's' : ''})`), h('p', { class: 'doux' }, x.rappel.points[0]))));
   async function jouerDiagnostic(mod, s) {
-    await intro(mod.titre, [mod.description, 'Une seule chance par question. Pas de note.', 'Je cherche juste où ça coince.'], null, 'Commencer');
+    await new Promise((resolve, reject) => montrer(h('div', { class: 'carte' }, h('h2', {}, mod.titre), h('p', {}, mod.description),
+      h('p', {}, `${mod.maillons.length} points, ${totalQuestions(mod)} questions. Une seule chance par question. Pas de note.`), h('p', {}, 'Voici ce que je vais tester :'), contenuDiagnostic(mod),
+      h('p', { class: 'doux' }, 'Je cherche juste où ça coince.'), bouton('Commencer', () => resolve(), 'primaire')), bouton('Retour', () => reject(ABANDON), 'petit')));
     const resultats = {}; const ordre = mod.maillons.map((m) => m.id); let n; let k = 0;
     while ((n = P.maillonSuivant(mod.maillons, resultats))) {
       if (n.index === 0) await ecranRappel(P.rappelDe(mod, n.maillon.id));
@@ -212,10 +217,21 @@
       if (r.similaire) { const r2 = await poser(g.genere(P.rng(graine())), { ...opts, titre: `${f.nom} · un autre comme ça` }); noter(mod.id, g.id, g.competence || g.id, r2, s, true); }
     }
   }
+  /* Message au parent : une séance ou un diagnostic, détail des exercices et résumé. Jamais bloquant. */
+  function rapporterSeance(s, fin) {
+    if (!s.q || !P.ui.rapport) return;
+    P.ui.rapport.envoyer(P.rapportOutils.seance({ nature: s.nature, libelle: s.libelle, q: s.q, ok: s.ok, xp: s.xp, serieMax: s.serieMax, duree: Math.round((Date.now() - s.t0) / 1000), fin, journal: s.journal }));
+  }
+  function libelleSeance(plan) {
+    const n = plan.nouveaute; const mod = n && registre[n.module];
+    const nouveaute = !n ? '' : n.type === 'diagnostic' ? mod.titre : `${P.FORMATS[n.format].nom} : ${mod.titre}`;
+    return [plan.revision.length ? `${plan.revision.length} révision(s)` : '', nouveaute].filter(Boolean).join(', puis ');
+  }
   function terminerSeance(s, fin) {
     const date = P.aujourdhui(); const bonus = fin ? P.xpFinSeance(s.serieMax) : 0; let nouveaux = [];
     maj((e) => { const x = majDerniere(P.ajouterXP(e, bonus), { q: s.q, ok: s.ok, t: Math.round((Date.now() - s.t0) / 1000), fin, serie: s.serieMax }); const r = P.evaluerTrophees(x, date); nouveaux = r.nouveaux; return r.etat; });
     s.xp += bonus;
+    rapporterSeance(s, fin);
     if (!fin) return accueil();
     montrer(h('div', { class: 'carte' }, h('h2', {}, 'Fin du match'), h('p', {}, `${s.ok} bonnes réponses sur ${s.q} au premier essai.`), h('p', {}, `+${s.xp} XP. Tu es en ${P.division(etat.xp)}.`),
       nouveaux.length ? h('p', {}, icone('coupe'), ` Trophée : ${nouveaux.join(', ')}.`) : null, bouton('Retour au vestiaire', accueil, 'primaire')));
@@ -225,7 +241,7 @@
     const plan = forceDiag ? { revision: [], nouveaute: { type: 'diagnostic', module: forceDiag, format: 'diagnostic' } } : P.planifierSeance(etat, date, registre);
     if (!plan.revision.length && !plan.nouveaute) return montrer(h('div', { class: 'carte' }, h('p', {}, 'Rien à jouer aujourd\'hui. Demande à ton père le prochain module.'), bouton('Retour', accueil, 'primaire')));
     maj((e) => P.enregistrerSeance(e, { d: date, f: plan.nouveaute ? plan.nouveaute.format : 'revision', q: 0, ok: 0, t: 0, fin: false, serie: 0 }));
-    const s = { q: 0, ok: 0, serie: 0, serieMax: 0, xp: 0, t0: Date.now() };
+    const s = { q: 0, ok: 0, serie: 0, serieMax: 0, xp: 0, t0: Date.now(), journal: [], libelle: libelleSeance(plan), nature: plan.nouveaute && plan.nouveaute.type === 'diagnostic' ? 'diagnostic' : 'seance' };
     try {
       const compDe = (x) => { const g = registre[x.m] && P.generateurs(registre[x.m]).find((y) => y.id === x.g); return `${x.m}/${(g && g.competence) || x.g}`; };
       plan.revision.sort((a, b) => (compDe(a) < compDe(b) ? -1 : compDe(a) > compDe(b) ? 1 : 0));
@@ -244,9 +260,12 @@
   function accueil() {
     const date = P.aujourdhui(); const plan = P.planifierSeance(etat, date, registre); const seuil = P.prochainSeuil(etat.xp);
     const resume = plan.nouveaute ? `${plan.revision.length} révision(s), puis ${P.FORMATS[plan.nouveaute.format].nom.toLowerCase()} : ${registre[plan.nouveaute.module].titre}.` : plan.revision.length ? `${plan.revision.length} révision(s) à faire.` : 'Rien de prévu aujourd\'hui.';
-    const diags = P.ORDRE_DIAGNOSTICS.filter((id) => registre[id]).map((id) => {
-      const m = registre[id]; const fait = etat.diag[m.discipline];
-      return h('div', { class: 'ligne espace' }, h('span', {}, m.titre, fait ? h('span', { class: 'puce solide' }, 'Fait') : null), bouton(fait ? 'Refaire' : 'Lancer', () => lancerSeance(id), 'petit'));
+    const diags = P.ordreDiagnostics(registre).map((id) => {
+      const m = registre[id]; const fait = etat.diag[m.discipline]; const nbQ = totalQuestions(m);
+      return h('div', { class: 'diag' },
+        h('div', { class: 'ligne espace' }, h('span', {}, m.titre, fait ? h('span', { class: 'puce solide' }, 'Fait') : null), bouton(fait ? 'Refaire' : 'Lancer', () => lancerSeance(id), 'petit')),
+        h('p', { class: 'doux' }, `${m.maillons.length} points, ${nbQ} questions.`),
+        h('details', {}, h('summary', {}, 'Voir ce qui sera testé'), contenuDiagnostic(m)));
     });
     const serie = P.serieJours(etat, date); const nbTrophees = Object.keys(etat.trophees).length;
     montrer(
@@ -259,7 +278,7 @@
         seuil ? h('div', { class: 'barre', role: 'progressbar', 'aria-valuenow': etat.xp, 'aria-valuemax': seuil }, h('i', { style: `width:${Math.min(100, (100 * etat.xp) / seuil)}%` })) : null,
         h('p', { class: 'doux' }, seuil ? `Prochain palier à ${seuil} XP.` : 'Niveau maximum atteint.'),
         h('div', {}, h('span', { class: 'puce' }, `Série : ${serie} jour${serie > 1 ? 's' : ''}`), h('span', { class: 'puce' }, `Trophées : ${nbTrophees}`))),
-      h('div', { class: 'carte hero' }, h('div', { class: 'label' }, "Aujourd'hui · 15 minutes"), h('h2', {}, 'Séance du jour'), h('p', {}, resume), bouton('Jouer', () => lancerSeance(), 'primaire')),
+      h('div', { class: 'carte hero' }, h('div', { class: 'label' }, "Aujourd'hui · 15 minutes"), h('h2', {}, 'Séance du jour'), h('p', {}, resume), P.ui.rapport && P.ui.rapport.actif() ? h('p', { class: 'doux' }, 'Ton père reçoit tes résultats par e-mail après chaque séance.') : null, bouton('Jouer', () => lancerSeance(), 'primaire')),
       h('div', { class: 'tuiles' },
         tuile('equation', 'Je coince sur une équation en maths', 'Tape-la ou prends-la en photo. Je te guide pas à pas.', () => { if (P.ui.guide) P.ui.guide(); }, true),
         tuile('cloche', 'Rappel quotidien', 'Une notification chaque jour.', () => { if (P.ui.rappel) P.ui.rappel(); }),
@@ -317,7 +336,7 @@
     sauver(etat); accueil();
   }
   /* Outils partagés avec les écrans complémentaires (guide d'équations). */
-  P.ui = { h, bouton, icone, montrer, accueil, maj, surAccueil: () => surAccueil };
+  P.ui = { h, bouton, icone, montrer, accueil, maj, surAccueil: () => surAccueil, resume: () => P.texteLisible(etat, P.aujourdhui()).split('\n') };
 
   /* Bascule clair / sombre, comme sur le site : le choix est gardé sur cet appareil. */
   const boutonTheme = document.getElementById('theme');

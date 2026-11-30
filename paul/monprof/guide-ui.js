@@ -146,6 +146,7 @@
     const comptes = (st) => journal.filter((j) => j.statut === st).length;
     const rec = { d: P.aujourdhui(), t: plan.type, eq: plan.eq, n: plan.etapes.length, ok: comptes('ok'), mt: comptes('montre'), ps: comptes('passe'), fin: !abandon, steps: journal.filter((j) => j.statut !== 'info') };
     ui.maj((e) => P.enregistrerGuide(e, rec));
+    if (ui.rapport) ui.rapport.envoyer(P.rapportOutils.guide({ plan, rec, journal }));
     if (abandon) return ui.accueil();
     ecranFin(plan, journal, rec);
   }
